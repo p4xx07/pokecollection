@@ -236,6 +236,12 @@ Build the image yourself:
 docker build -t pokecollection .
 ```
 
+Publish it for amd64 and arm64 to GitHub Container Registry (needs a token with the `write:packages` scope):
+
+```sh
+tools/publish-image.sh 0.1.0
+```
+
 ---
 
 Card data, images and prices are provided by [TCGdex](https://tcgdex.dev). This project is not affiliated with Nintendo, The Pokémon Company, Cardmarket or Vinted.
