@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Pokécollection</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero" id="hero">
+  <div class="hero-bg">
+    <svg class="ball b1" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><path d="M3 50h30M67 50h30"/><circle cx="50" cy="50" r="17"/><circle cx="50" cy="50" r="7" class="dot"/></svg>
+    <svg class="ball b2" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><path d="M3 50h30M67 50h30"/><circle cx="50" cy="50" r="17"/><circle cx="50" cy="50" r="7" class="dot"/></svg>
+    <svg class="ball b3" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><path d="M3 50h30M67 50h30"/><circle cx="50" cy="50" r="17"/><circle cx="50" cy="50" r="7" class="dot"/></svg>
+  </div>
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <p id="eyebrow" class="eyebrow"></p>
+      <h1 id="title">&nbsp;</h1>
+      <p id="summary" class="hero-sum">&nbsp;</p>
+      <a id="vinted" class="btn light" target="_blank" rel="noopener" hidden></a>
+    </div>
+    <div class="fan" id="fan"></div>
+  </div>
+</header>
+<div class="tabsbar">
+  <div class="wrap">
+    <p id="note" class="note" hidden></p>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </div>
+</div>
+
+<div class="bar" id="bar">
+  <div class="wrap bar-in">
+    <input id="q" class="field grow" type="search" autocomplete="off">
+    <select id="set" class="field"></select>
+    <select id="sort" class="field"></select>
+  </div>
+</div>
+
+<main class="wrap" id="main"></main>
+
+<button id="cartbar" class="cartbar" hidden></button>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" aria-modal="true" role="dialog" hidden></aside>
+<dialog id="detail" class="detail"></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+/data/
+/inbox/*
+!/inbox/.gitkeep
+.pokecollection.json
+.env
+*.xlsx
+/pokecollection
+.DS_Store

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Pokécollection admin</title>
+<link rel="icon" href="pub/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="pub/styles.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <h1>Pokécollection admin</h1>
+  <label for="pw">Password</label>
+  <input id="pw" class="field" type="password" autocomplete="current-password" required>
+  <button class="btn">Sign in</button>
+  <p id="loginErr" class="err" hidden></p>
+</form>
+
+<div id="app" hidden>
+  <header class="top">
+    <div class="wrap top-in">
+      <div class="who"><h1>Admin</h1><p id="summary" class="dim">&nbsp;</p></div>
+      <button id="logout" class="btn ghost small">Sign out</button>
+    </div>
+    <div class="wrap"><nav class="tabs" id="tabs" role="tablist"></nav></div>
+  </header>
+  <main class="wrap" id="main"></main>
+</div>
+
+<datalist id="setlist"></datalist>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="admin.js"></script>
+</body>
+</html>

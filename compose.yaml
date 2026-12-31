@@ -1,0 +1,31 @@
+services:
+  pokecollection:
+    image: ghcr.io/p4xx07/pokecollection:latest
+    container_name: pokecollection
+    restart: unless-stopped
+    environment:
+      # Required. Password for the admin page and the admin API.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      # Shown in the page title: "Le carte di <name>".
+      OWNER_NAME: ${OWNER_NAME:-}
+      # Link to your Vinted profile, shown as a button.
+      VINTED_URL: ${VINTED_URL:-}
+      # Language of the site and of the card names: it, en, fr, de, es, pt.
+      SITE_LANG: ${SITE_LANG:-it}
+      # Optional line shown under the title, for example shipping terms.
+      SITE_NOTE: ${SITE_NOTE:-}
+      # Cards whose market price is lower are listed at this price. 0 turns it off.
+      MIN_PRICE: ${MIN_PRICE:-0}
+      # How often market prices are refreshed from TCGdex. 0 turns it off.
+      PRICE_SYNC_HOURS: ${PRICE_SYNC_HOURS:-6}
+      TZ: ${TZ:-Europe/Rome}
+    ports:
+      # Public site, read-only. Point your reverse proxy here.
+      - "8080:8080"
+      # Admin page. Do not forward this port or proxy it to the internet.
+      - "8081:8081"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

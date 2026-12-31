@@ -1,0 +1,21 @@
+[
+  {"set": "PAR", "number": "125/182", "name": "Steelix", "variant": "reverse", "qty": 1},
+  {"set": "PAR", "number": "001/182", "name": "Surskit", "qty": 2},
+  {"set": "Paradosso Temporale", "number": "54", "qty": 1},
+  {"set": "sv04", "number": "251", "variant": "holo", "qty": 1},
+  {"set": "sv04", "number": "89", "qty": 1},
+  {"set": "sv04", "number": "139", "variant": "holo", "qty": 1},
+  {"set": "sv03.5", "number": "6", "variant": "holo", "qty": 1},
+  {"set": "sv03.5", "number": "25", "qty": 3},
+  {"set": "sv03.5", "number": "94", "variant": "reverse", "qty": 1},
+  {"set": "sv03.5", "number": "143", "variant": "reverse", "qty": 1},
+  {"set": "sv03.5", "number": "151", "variant": "holo", "qty": 1},
+  {"set": "sv03.5", "number": "132", "variant": "reverse", "qty": 2},
+  {"set": "sv01", "number": "81", "variant": "holo", "qty": 1},
+  {"set": "sv01", "number": "63", "qty": 2},
+  {"set": "sv01", "number": "198", "variant": "reverse", "qty": 1},
+  {"set": "sv02", "number": "61", "variant": "holo", "qty": 1},
+  {"set": "sv02", "number": "185", "qty": 1},
+  {"set": "swsh12.5", "number": "46", "variant": "holo", "qty": 1},
+  {"set": "swsh12.5", "number": "160", "variant": "holo", "qty": 1}
+]

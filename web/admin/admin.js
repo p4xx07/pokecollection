@@ -1,0 +1,420 @@
+/* Admin page. Talks to /api/admin on the admin port. No build step, no dependencies. */
+(() => {
+  'use strict';
+
+  const PROMPT = `List every Pokémon TCG card visible in the attached photos or video.
+
+Answer with a JSON array only, one object per distinct card:
+[{"set": "PAR", "number": "125/182", "name": "Steelix", "variant": "reverse", "qty": 1}]
+
+- set: the set code printed in the bottom corner of the card (for example PAR, SVI, MEW). If you cannot read it, write the set name.
+- number: the collector number exactly as printed, for example 125/182 or TG05/TG30.
+- name: the card name exactly as printed, in the card's language.
+- variant: "normal", "holo" (only the artwork is shiny) or "reverse" (the whole card except the artwork is shiny). Leave it out if you cannot tell.
+- qty: how many copies of that exact card and variant you see.
+
+Count the same physical card once, even if it shows up in several frames.
+Do not guess. If you cannot read a card's number, still list it, with "number": "?".`;
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const VARIANTS = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse' };
+  const VARIANT_WORDS = { normale: 'normal', normal: 'normal', holo: 'holo', reverse: 'reverse' };
+
+  let S = null;                 // server state
+  let fmt = new Intl.NumberFormat('it', { style: 'currency', currency: 'EUR' });
+  const ui = { tab: 'cards', q: '' };
+  const req = new Map();        // working request: card id -> quantity
+  let checked = null;           // last import check: { items, results }
+  let selling = false;
+
+  const money = (v) => fmt.format(v || 0);
+  const card = (id) => S.data.cards.find((c) => c.id === id);
+  const listPrice = (c) => (c.price != null ? c.price : c.market != null ? Math.round(Math.max(c.market, S.minPrice || 0) * 100) / 100 : null);
+  const num = (c) => c.number + (c.setTotal ? '/' + c.setTotal : '');
+  const thumb = (c) => (c && c.image ? `<img loading="lazy" src="${esc(c.image)}/low.webp" alt="">` : '<span class="thumb"></span>');
+  const parsePrice = (s) => { const v = parseFloat(String(s).replace(',', '.').replace(/[^0-9.]/g, '')); return Number.isFinite(v) ? v : null; };
+
+  /* ── server ──────────────────────────────── */
+  async function api(method, path, body) {
+    const r = await fetch('api/admin/' + path, {
+      method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== 'login') { showLogin(); throw new Error('Please sign in again'); }
+    if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
+    return j;
+  }
+  async function reload() {
+    S = await api('GET', 'state');
+    fmt = new Intl.NumberFormat(S.lang || 'it', { style: 'currency', currency: 'EUR' });
+    for (const [id, n] of req) { const c = card(id); if (!c) req.delete(id); else if (n > c.qty) req.set(id, c.qty); }
+    update();
+  }
+  // run wraps an action: it reports failures and refreshes the page state.
+  async function run(fn, done) {
+    try { const out = await fn(); await reload(); if (done) toast(typeof done === 'function' ? done(out) : done); return out; }
+    catch (e) { toast(e.message, true); await reload().catch(() => {}); }
+  }
+  let toastTimer;
+  function toast(msg, bad) {
+    const el = $('#toast');
+    el.textContent = msg; el.className = 'toast' + (bad ? ' bad' : ''); el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, bad ? 5000 : 2400);
+  }
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      const ta = Object.assign(document.createElement('textarea'), { value: text });
+      document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    toast(msg);
+  }
+
+  /* ── login ───────────────────────────────── */
+  function showLogin() { $('#app').hidden = true; $('#login').hidden = false; $('#pw').focus(); }
+  $('#login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#loginErr').hidden = true;
+    try {
+      await api('POST', 'login', { password: $('#pw').value });
+      $('#pw').value = '';
+      $('#login').hidden = true;
+      await start();
+    } catch (err) { $('#loginErr').textContent = err.message === 'wrong password' ? 'Wrong password.' : err.message; $('#loginErr').hidden = false; }
+  });
+  $('#logout').addEventListener('click', async () => { await api('POST', 'logout').catch(() => {}); showLogin(); });
+
+  /* ── shell ───────────────────────────────── */
+  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', wanted: 'Wanted', sales: 'Sales' };
+  function renderTabs() {
+    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '' };
+    $('#tabs').innerHTML = Object.entries(TABS).map(([id, label]) =>
+      `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id}">${label}${counts[id] !== '' ? `<small>${counts[id]}</small>` : ''}</button>`).join('');
+  }
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== ui.tab) { ui.tab = b.dataset.tab; mount(); } });
+  function mount() { $('#main').innerHTML = VIEWS[ui.tab].html(); update(); }
+  function update() {
+    if (!S) return;
+    renderTabs();
+    const copies = S.data.cards.reduce((s, c) => s + c.qty, 0);
+    const value = S.data.cards.reduce((s, c) => s + (c.keep ? 0 : (listPrice(c) || 0) * c.qty), 0);
+    const held = S.data.cards.reduce((s, c) => s + (c.reserved || 0), 0);
+    $('#summary').textContent = `${copies} cards · ${money(value)} for sale${held ? ` · ${held} reserved` : ''}`;
+    VIEWS[ui.tab].update();
+  }
+
+  /* ── cards ───────────────────────────────── */
+  const setField = (name = 'set') => `<label class="grow">Set<input class="field" name="${name}" list="setlist" placeholder="Name, printed code or id" autocomplete="off" required></label>`;
+  const setValue = (v) => { const m = String(v).match(/\(([^()]+)\)\s*$/); return (m ? m[1] : v).trim(); };
+  const stepper = (field, value, min, max) => `<span class="stepper" data-f="${field}"><button data-step="-1" aria-label="Less"${value <= min ? ' disabled' : ''}>−</button><b>${value}</b><button data-step="1" aria-label="More"${value >= max ? ' disabled' : ''}>+</button></span>`;
+
+  const cardsView = {
+    html: () => `<section class="panel">
+        <h2>Add a card</h2>
+        <form id="addForm" class="form">
+          ${setField()}
+          <label>Number<input class="field w-s" name="number" placeholder="125" autocomplete="off" required></label>
+          <label>Version<select class="field w-m" name="variant"><option value="">Auto</option>${Object.entries(VARIANTS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+          <label>Quantity<input class="field w-s" name="qty" type="number" min="1" value="1"></label>
+          <button class="btn">Add</button>
+        </form>
+        <div id="addPreview"></div>
+      </section>
+      <div class="toolbar">
+        <input id="q" class="field grow" type="search" placeholder="Search your cards" aria-label="Search your cards" value="${esc(ui.q)}">
+        <small id="syncInfo"></small>
+        <button id="sync" class="btn ghost small">Sync prices now</button>
+      </div>
+      <div id="list"></div>`,
+    update() {
+      const at = S.data.pricesSyncedAt ? new Date(S.data.pricesSyncedAt).toLocaleString() : 'never';
+      $('#syncInfo').textContent = `Prices synced ${at}` + (S.syncHours ? `, every ${S.syncHours} h` : '');
+      const q = fold(ui.q);
+      const list = S.data.cards.filter((c) => !q || fold(c.name).includes(q) || fold(c.setName).includes(q) || fold(c.number) === q || fold(c.set) === q)
+        .sort((a, b) => a.setName.localeCompare(b.setName) || a.number.localeCompare(b.number, undefined, { numeric: true }) || a.variant.localeCompare(b.variant));
+      if (!S.data.cards.length) { $('#list').innerHTML = '<div class="empty"><b>No cards yet</b>Add one above, or use the Import tab.</div>'; return; }
+      if (!list.length) { $('#list').innerHTML = '<div class="empty">No card matches that search.</div>'; return; }
+      $('#list').innerHTML = `<div class="rows"><div class="row head"><span></span><span>Card</span><span>Version</span><span>Owned</span><span>Reserved</span><span>Price €</span><span></span><span></span></div>${list.map((c) => {
+        const lp = listPrice(c);
+        return `<div class="row" data-id="${esc(c.id)}">
+          ${thumb(c)}
+          <div class="txt"><b>${esc(c.name)}</b><span>${esc(c.setName)} ${esc(num(c))}</span></div>
+          <div class="cell"><small>Version</small><select class="field" data-f="variant" aria-label="Version">${Object.entries(VARIANTS).map(([v, l]) => `<option value="${v}"${v === c.variant ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="cell"><small>Owned</small>${stepper('qty', c.qty, 1, 999)}</div>
+          <div class="cell"><small>Reserved</small>${stepper('reserved', c.reserved || 0, 0, c.qty)}</div>
+          <div class="cell"><small>Price €</small><input class="field" data-f="price" inputmode="decimal" aria-label="Price in euro" title="Leave empty to follow the market price" placeholder="${lp == null || c.price != null ? (c.market != null ? c.market.toFixed(2) : 'none') : lp.toFixed(2)}" value="${c.price != null ? c.price.toFixed(2) : ''}"></div>
+          <label class="check" title="Show the card but do not sell it"><input type="checkbox" data-f="keep"${c.keep ? ' checked' : ''}> Keep</label>
+          <div class="acts2"><button class="btn ghost small" data-act="req">${req.has(c.id) ? 'In request' : 'To request'}</button><button class="icon del" data-act="del" aria-label="Delete ${esc(c.name)}" title="Delete">×</button></div>
+        </div>`;
+      }).join('')}</div>`;
+    },
+  };
+
+  let previewTimer;
+  async function previewAdd(form) {
+    const set = setValue(form.set.value), number = form.number.value.trim();
+    const box = $('#addPreview');
+    if (!box) return;
+    if (!set || !number) { box.innerHTML = ''; return; }
+    try {
+      const r = await api('GET', `lookup?set=${encodeURIComponent(set)}&number=${encodeURIComponent(number)}&variant=${encodeURIComponent(form.variant.value)}`);
+      if (setValue(form.set.value) !== set || form.number.value.trim() !== number) return; // the user kept typing
+      const c = r.card, have = S.data.cards.filter((x) => x.tcgId === c.tcgId).reduce((s, x) => s + x.qty, 0);
+      box.innerHTML = `<div class="preview">${thumb(c)}<div><b>${esc(c.name)}</b>
+        <span>${esc(c.setName)} ${esc(num(c))} · ${esc(VARIANTS[c.variant])}${r.variants && r.variants.length > 1 ? ` (also printed as ${r.variants.filter((v) => v !== c.variant).map((v) => VARIANTS[v]).join(', ')})` : ''}</span>
+        <span>${c.market != null ? 'Market price ' + esc(money(c.market)) : 'No market price'}${have ? ` · you own ${have}` : ''}</span>
+        ${(r.warnings || []).map((w) => `<span>${esc(w)}</span>`).join('')}</div></div>`;
+    } catch (e) { box.innerHTML = `<div class="preview bad">${esc(e.message)}</div>`; }
+  }
+
+  /* ── request ─────────────────────────────── */
+  // parseRequest reads a buyer's message: the request link if it is there,
+  // otherwise the card lines of the generated message.
+  function parseRequest(text) {
+    const found = [], missing = [];
+    const link = text.match(/#r=([^\s]+)/);
+    if (link) {
+      for (const part of link[1].split(',')) {
+        const [rawId, n] = part.split(':');
+        let id = rawId;
+        try { id = decodeURIComponent(rawId); } catch (e) { /* keep raw */ }
+        if (card(id)) found.push([id, Math.max(1, parseInt(n, 10) || 1)]); else if (id) missing.push(id);
+      }
+      return { found, missing };
+    }
+    for (const line of text.split('\n')) {
+      const m = line.match(/^\W*(?:(\d+)\s*[×x]\s*)?(.+?)\s*\((.+)\s+(\S+?)(?:\/\S+)?,\s*([^)]+)\)/);
+      if (!m) continue;
+      const variant = VARIANT_WORDS[fold(m[5])];
+      const c = S.data.cards.find((x) => fold(x.setName) === fold(m[3]) && fold(x.number) === fold(m[4]) && (!variant || x.variant === variant));
+      if (c) found.push([c.id, parseInt(m[1], 10) || 1]); else missing.push(`${m[2]} (${m[3]} ${m[4]})`);
+    }
+    return { found, missing };
+  }
+  const reqLines = () => [...req].map(([id, n]) => ({ c: card(id), n })).filter((l) => l.c);
+  const reqTotal = () => reqLines().reduce((s, { c, n }) => s + (listPrice(c) || 0) * n, 0);
+
+  const requestView = {
+    html: () => `<section class="panel">
+        <h2>Buyer's request</h2>
+        <p>Paste the message or the link the buyer sent you on Vinted. You can also build the list with “To request” in the Cards tab.</p>
+        <textarea id="reqText" class="field" rows="4" aria-label="Buyer's message"></textarea>
+        <div class="toolbar" style="margin:10px 0 0"><button id="reqLoad" class="btn">Load cards</button><small id="reqMsg"></small></div>
+      </section>
+      <div id="reqBody"></div>`,
+    update() {
+      const lines = reqLines();
+      if (!lines.length) { selling = false; $('#reqBody').innerHTML = '<div class="empty">No cards in the request yet.</div>'; return; }
+      const count = lines.reduce((s, l) => s + l.n, 0);
+      $('#reqBody').innerHTML = `<div class="rows">${lines.map(({ c, n }) => `<div class="result" data-id="${esc(c.id)}">
+          ${thumb(c)}
+          <div class="txt"><b>${esc(c.name)}</b><span>${esc(c.setName)} ${esc(num(c))} · ${esc(VARIANTS[c.variant])} · own ${c.qty}${c.reserved ? `, ${c.reserved} reserved` : ''} · ${listPrice(c) == null ? 'no price' : esc(money(listPrice(c)))} each</span></div>
+          <div class="acts2">${stepper('n', n, 1, c.qty)}<button class="icon del" data-act="drop" aria-label="Remove" title="Remove from request">×</button></div>
+        </div>`).join('')}</div>
+        <div class="sumline"><span><b>${esc(money(reqTotal()))}</b> list price</span><span class="dim">${count} card${count === 1 ? '' : 's'}</span></div>
+        ${selling ? `<section class="panel"><h2>Record the sale</h2><p>The cards leave the collection and the sale goes into your private history.</p>
+          <form id="sellForm" class="form">
+            <label>Paid €<input class="field w-m" name="total" inputmode="decimal" value="${reqTotal().toFixed(2)}" required></label>
+            <label>Type<select class="field w-m" name="kind"><option value="sold">Sold</option><option value="traded">Traded</option></select></label>
+            <label class="grow">Buyer<input class="field" name="buyer" placeholder="Vinted username" autocomplete="off"></label>
+            <label class="grow">Note<input class="field" name="note" autocomplete="off"></label>
+            <button class="btn">Record sale</button><button type="button" class="btn ghost" data-act="cancelSell">Cancel</button>
+          </form></section>`
+        : `<div class="toolbar"><button class="btn" data-act="startSell">Mark as sold…</button><button class="btn ghost" data-act="reserve">Reserve</button><button class="btn ghost" data-act="release">Release</button><span class="spacer"></span><button class="linkbtn" data-act="clearReq">Clear</button></div>`}`;
+    },
+  };
+
+  /* ── import ──────────────────────────────── */
+  function parseItems(text) {
+    const a = text.indexOf('['), b = text.lastIndexOf(']');
+    if (a < 0 || b < a) throw new Error('No JSON list found. The text must contain [ ... ].');
+    let items;
+    try { items = JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new Error('That JSON does not parse: ' + e.message); }
+    if (!Array.isArray(items) || !items.length) throw new Error('The list is empty.');
+    return items;
+  }
+  const importView = {
+    html: () => `<section class="panel">
+        <h2>Import from photos or video</h2>
+        <ol class="steps">
+          <li>Give this prompt, together with your photos or video, to an assistant that can read them.</li>
+          <li>Paste its answer below and press Check. Nothing is saved yet.</li>
+          <li>Review the list, then add the cards.</li>
+        </ol>
+        <div class="prompt"><pre>${esc(PROMPT)}</pre></div>
+        <div class="toolbar" style="margin:10px 0 16px"><button id="copyPrompt" class="btn ghost small">Copy prompt</button></div>
+        <textarea id="impText" class="field" rows="7" aria-label="JSON list of cards" placeholder='[{"set": "PAR", "number": "125/182", "name": "Steelix", "variant": "reverse", "qty": 1}]'></textarea>
+        <div class="toolbar" style="margin:10px 0 0"><button id="impCheck" class="btn">Check</button><small id="impMsg"></small></div>
+      </section>
+      <div id="impBody"></div>`,
+    update() {
+      const box = $('#impBody');
+      if (!checked) { box.innerHTML = ''; return; }
+      const ok = checked.results.filter((r) => r.ok);
+      const copies = ok.reduce((s, r) => s + r.added, 0);
+      box.innerHTML = `<div class="toolbar"><b>${ok.length} of ${checked.results.length} rows recognised</b><span class="spacer"></span>
+          <button class="btn" data-act="doImport"${ok.length ? '' : ' disabled'}>Add ${copies} card${copies === 1 ? '' : 's'}</button></div>
+        <div class="rows">${checked.results.map((r) => {
+          const src = checked.items[r.index] || {};
+          if (!r.ok) return `<div class="result"><span class="thumb"></span><div class="txt"><b>${esc(src.name || '?')}</b><span>${esc(src.set || '?')} ${esc(src.number ?? '?')}</span><span class="e">${esc(r.error)}</span></div><span class="pill bad">Skipped</span></div>`;
+          const c = r.card;
+          return `<div class="result">${thumb(c)}<div class="txt"><b>${esc(c.name)}</b><span>${esc(c.setName)} ${esc(num(c))} · ${esc(VARIANTS[c.variant])} · ${c.market != null ? esc(money(c.market)) : 'no market price'}</span>
+            ${(r.warnings || []).map((w) => `<span class="w">${esc(w)}</span>`).join('')}</div>
+            <span class="pill ${r.warnings ? 'warn' : 'ok'}">+${r.added}${r.newQty > r.added ? ` → ${r.newQty}` : ''}</span></div>`;
+        }).join('')}</div>`;
+    },
+  };
+
+  /* ── wanted ──────────────────────────────── */
+  const wantedView = {
+    html: () => `<section class="panel">
+        <h2>Add a wanted card</h2>
+        <form id="wantForm" class="form">
+          ${setField()}
+          <label>Number<input class="field w-s" name="number" autocomplete="off" required></label>
+          <label class="grow">Note<input class="field" name="note" placeholder="Shown to visitors, optional" autocomplete="off"></label>
+          <button class="btn">Add</button>
+        </form>
+      </section>
+      <div id="wantList"></div>`,
+    update() {
+      const w = S.data.wanted;
+      $('#wantList').innerHTML = w.length ? `<div class="rows">${w.map((x) => `<div class="result" data-id="${esc(x.id)}">${thumb(x)}
+        <div class="txt"><b>${esc(x.name)}</b><span>${esc(x.setName)} ${esc(num(x))}${x.note ? ' · ' + esc(x.note) : ''}</span></div>
+        <button class="icon del" data-act="unwant" aria-label="Remove ${esc(x.name)}" title="Remove">×</button></div>`).join('')}</div>`
+        : '<div class="empty">Your wanted list is empty.</div>';
+    },
+  };
+
+  /* ── sales ───────────────────────────────── */
+  const salesView = {
+    html: () => '<div id="salesBody"></div>',
+    update() {
+      const sales = [...S.data.sales].reverse();
+      if (!sales.length) { $('#salesBody').innerHTML = '<div class="empty"><b>No sales yet</b>Sales you record in the Request tab show up here. Visitors never see this.</div>'; return; }
+      const earned = sales.filter((s) => s.kind !== 'traded').reduce((s, x) => s + x.total, 0);
+      const cards = sales.reduce((s, x) => s + x.items.reduce((a, i) => a + i.qty, 0), 0);
+      $('#salesBody').innerHTML = `<div class="sumline"><span><b>${esc(money(earned))}</b> earned</span><span class="dim">${sales.length} sale${sales.length === 1 ? '' : 's'} · ${cards} card${cards === 1 ? '' : 's'}</span></div>
+        <div class="rows">${sales.map((s) => `<div class="sale" data-id="${esc(s.id)}">
+          <div><b>${esc(money(s.total))}</b>${s.kind === 'traded' ? ' <span class="pill warn">Traded</span>' : ''}${s.buyer ? ' · ' + esc(s.buyer) : ''}</div>
+          <div class="when">${esc(new Date(s.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }))}</div>
+          <div class="items">${s.items.map((i) => `${i.qty > 1 ? i.qty + '× ' : ''}${esc(i.card.name)} (${esc(i.card.setName)} ${esc(i.card.number)}, ${esc(VARIANTS[i.card.variant] || i.card.variant)})`).join(' · ')}${s.note ? `<br>${esc(s.note)}` : ''}</div>
+          <div class="btns"><button class="linkbtn" data-act="undoSale">Undo and put the cards back</button><button class="linkbtn" data-act="dropSale">Delete entry</button></div>
+        </div>`).join('')}</div>`;
+    },
+  };
+
+  const VIEWS = { cards: cardsView, request: requestView, import: importView, wanted: wantedView, sales: salesView };
+
+  /* ── events ──────────────────────────────── */
+  const main = $('#main');
+  main.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.id === 'addForm') {
+      const item = { set: setValue(f.set.value), number: f.number.value.trim(), variant: f.variant.value, qty: Math.max(1, parseInt(f.qty.value, 10) || 1) };
+      run(async () => {
+        const r = await api('POST', 'import', { items: [item] });
+        if (!r.results[0].ok) throw new Error(r.results[0].error);
+        f.number.value = ''; f.qty.value = 1; $('#addPreview').innerHTML = ''; f.number.focus();
+        return r.results[0];
+      }, (r) => `Added ${r.card.name}. You now own ${r.newQty}.`);
+    } else if (f.id === 'wantForm') {
+      run(async () => { const w = await api('POST', 'wanted', { set: setValue(f.set.value), number: f.number.value.trim(), note: f.note.value }); f.number.value = ''; f.note.value = ''; return w; }, (w) => `${w.name} is on your wanted list.`);
+    } else if (f.id === 'sellForm') {
+      const total = parsePrice(f.total.value);
+      if (total == null) return toast('Enter the amount paid.', true);
+      const items = reqLines().map(({ c, n }) => ({ id: c.id, qty: n }));
+      run(async () => { await api('POST', 'sell', { items, total, kind: f.kind.value, buyer: f.buyer.value, note: f.note.value }); req.clear(); selling = false; const t = $('#reqText'); if (t) t.value = ''; }, 'Sale recorded.');
+    }
+  });
+
+  main.addEventListener('click', (e) => {
+    const step = e.target.closest('[data-step]');
+    const row = e.target.closest('[data-id]');
+    const id = row && row.dataset.id;
+    if (step) {
+      const field = step.parentElement.dataset.f, d = parseInt(step.dataset.step, 10);
+      if (field === 'n') { req.set(id, Math.max(1, (req.get(id) || 1) + d)); update(); return; }
+      const c = card(id);
+      run(() => api('PATCH', 'cards/' + encodeURIComponent(id), { [field]: (c[field] || 0) + d }));
+      return;
+    }
+    const b = e.target.closest('[data-act]');
+    if (b) switch (b.dataset.act) {
+      case 'req': if (req.has(id)) req.delete(id); else req.set(id, 1); update(); break;
+      case 'del': { const c = card(id); if (confirm(`Delete ${c.name} (${c.setName} ${c.number}) from the collection?`)) run(() => api('DELETE', 'cards/' + encodeURIComponent(id)), 'Card deleted.'); break; }
+      case 'drop': req.delete(id); update(); break;
+      case 'clearReq': req.clear(); update(); break;
+      case 'startSell': selling = true; update(); break;
+      case 'cancelSell': selling = false; update(); break;
+      case 'reserve': case 'release': {
+        const items = reqLines().map(({ c, n }) => ({ id: c.id, qty: n }));
+        run(() => api('POST', b.dataset.act, { items }), b.dataset.act === 'reserve' ? 'Cards reserved. Visitors can no longer request them.' : 'Cards released.');
+        break;
+      }
+      case 'doImport': {
+        b.disabled = true;
+        run(async () => { const r = await api('POST', 'import', { items: checked.items }); checked = null; $('#impText').value = ''; $('#impMsg').textContent = ''; return r; }, (r) => `Added ${r.ok} card entries.`);
+        break;
+      }
+      case 'unwant': run(() => api('DELETE', 'wanted/' + encodeURIComponent(id)), 'Removed.'); break;
+      case 'undoSale': if (confirm('Undo this sale and put its cards back in the collection?')) run(() => api('DELETE', 'sales/' + encodeURIComponent(id) + '?restore=1'), 'Sale undone.'); break;
+      case 'dropSale': if (confirm('Delete this history entry? The cards stay sold.')) run(() => api('DELETE', 'sales/' + encodeURIComponent(id)), 'Entry deleted.'); break;
+    }
+    if (e.target.id === 'sync') {
+      e.target.disabled = true; e.target.textContent = 'Syncing…';
+      run(() => api('POST', 'sync-prices'), (r) => `${r.updated} price${r.updated === 1 ? '' : 's'} changed.`).finally(() => { const s = $('#sync'); if (s) { s.disabled = false; s.textContent = 'Sync prices now'; } });
+    } else if (e.target.id === 'copyPrompt') copy(PROMPT, 'Prompt copied.');
+    else if (e.target.id === 'reqLoad') {
+      const { found, missing } = parseRequest($('#reqText').value);
+      for (const [cid, n] of found) req.set(cid, Math.min(n, card(cid).qty));
+      $('#reqMsg').textContent = !found.length && !missing.length ? 'No cards found in that text.'
+        : `${found.length} card${found.length === 1 ? '' : 's'} loaded` + (missing.length ? `, not in the collection: ${missing.join(', ')}` : '.');
+      update();
+    } else if (e.target.id === 'impCheck') {
+      const btn = e.target, msg = $('#impMsg');
+      let items;
+      try { items = parseItems($('#impText').value); } catch (err) { msg.textContent = err.message; return; }
+      btn.disabled = true; msg.textContent = `Checking ${items.length} rows…`;
+      api('POST', 'import', { items, dryRun: true })
+        .then((r) => { checked = { items, results: r.results }; msg.textContent = ''; update(); })
+        .catch((err) => { msg.textContent = err.message; })
+        .finally(() => { btn.disabled = false; });
+    }
+  });
+
+  main.addEventListener('change', (e) => {
+    const el = e.target, row = el.closest('.row[data-id]');
+    if (!row || !el.dataset.f) return;
+    const path = 'cards/' + encodeURIComponent(row.dataset.id);
+    if (el.dataset.f === 'variant') run(() => api('PATCH', path, { variant: el.value }));
+    else if (el.dataset.f === 'keep') run(() => api('PATCH', path, { keep: el.checked }));
+    else if (el.dataset.f === 'price') {
+      const v = el.value.trim() === '' ? null : parsePrice(el.value);
+      if (el.value.trim() !== '' && v == null) { toast('That is not a price.', true); return; }
+      run(() => api('PATCH', path, { price: v }), v == null ? 'Price follows the market again.' : 'Price saved.');
+    }
+  });
+
+  main.addEventListener('input', (e) => {
+    if (e.target.id === 'q') { ui.q = e.target.value; cardsView.update(); return; }
+    const f = e.target.closest('#addForm');
+    if (f) { clearTimeout(previewTimer); previewTimer = setTimeout(() => previewAdd(f), 350); }
+  });
+  document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.replaceWith(Object.assign(document.createElement('span'), { className: 'thumb' })); }, true);
+
+  /* ── start ───────────────────────────────── */
+  async function start() {
+    try { S = await api('GET', 'state'); } catch (e) { return; }
+    fmt = new Intl.NumberFormat(S.lang || 'it', { style: 'currency', currency: 'EUR' });
+    $('#app').hidden = false;
+    mount();
+    api('GET', 'sets').then((sets) => {
+      $('#setlist').innerHTML = sets.sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<option value="${esc(s.name)} (${esc(s.id)})">`).join('');
+    }).catch(() => {});
+  }
+  start();
+})();

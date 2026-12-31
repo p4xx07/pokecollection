@@ -1,0 +1,319 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+// fakeTCG serves the few TCGdex answers the tests need.
+func fakeTCG(t *testing.T) *httptest.Server {
+	t.Helper()
+	routes := map[string]string{
+		"/it/sets": `[
+			{"id":"sv04","name":"Paradosso Temporale","cardCount":{"total":266,"official":182}},
+			{"id":"me06","name":"Dominio Delta ","cardCount":{"total":141,"official":103}}]`,
+		"/it/sets/sv04": `{"id":"sv04","name":"Paradosso Temporale","releaseDate":"2023-11-03",
+			"cardCount":{"official":182,"total":266},"abbreviation":{"official":"PAR"},
+			"cards":[{"id":"sv04-001","localId":"001","name":"Surskit","image":"https://assets.tcgdex.net/it/sv/sv04/001"},
+			         {"id":"sv04-125","localId":"125","name":"Steelix","image":"https://assets.tcgdex.net/it/sv/sv04/125"}]}`,
+		"/it/sets/me06": `{"id":"me06","name":"Dominio Delta ","releaseDate":"2026-11-01",
+			"cardCount":{"official":103,"total":141},"abbreviation":{"official":"DDE"},"cards":[]}`,
+		"/it/cards/sv04-125": `{"id":"sv04-125","localId":"125","name":"Steelix","rarity":"Rara",
+			"image":"https://assets.tcgdex.net/it/sv/sv04/125",
+			"set":{"id":"sv04","name":"Paradosso Temporale","cardCount":{"official":182,"total":266}},
+			"variants":{"firstEdition":false,"holo":true,"normal":false,"reverse":true},
+			"pricing":{"cardmarket":{"unit":"EUR","trend":0.1,"avg30":0.11,"trend-holo":0.19,"avg-holo":null},"tcgplayer":null}}`,
+		"/it/cards/sv04-001": `{"id":"sv04-001","localId":"001","name":"Surskit","rarity":"Comune",
+			"image":"https://assets.tcgdex.net/it/sv/sv04/001",
+			"set":{"id":"sv04","name":"Paradosso Temporale","cardCount":{"official":182,"total":266}},
+			"variants":{"holo":false,"normal":true,"reverse":true},
+			"pricing":{"cardmarket":{"trend":0.03,"trend-holo":0.12}}}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := routes[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type harness struct {
+	t      *testing.T
+	app    *App
+	public http.Handler
+	admin  http.Handler
+}
+
+func newHarness(t *testing.T, minPrice float64) *harness {
+	t.Helper()
+	dir := t.TempDir()
+	store, err := OpenStore(filepath.Join(dir, "collection.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Owner: "Ash", Lang: "it", Password: "secret", MinPrice: minPrice}
+	app := &App{cfg: cfg, store: store, tcg: NewTCG(fakeTCG(t).URL, "it", filepath.Join(dir, "cache"))}
+	var static fs.FS = fstest.MapFS{"index.html": {Data: []byte("hi")}}
+	return &harness{t: t, app: app, public: app.publicHandler(static), admin: app.adminHandler(static, static)}
+}
+
+// call sends an authenticated admin request and decodes the JSON answer into out.
+func (h *harness) call(method, path string, body, out any) int {
+	h.t.Helper()
+	return h.do(h.admin, method, path, "secret", body, out)
+}
+
+func (h *harness) do(handler http.Handler, method, path, password string, body, out any) int {
+	h.t.Helper()
+	var buf bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&buf).Encode(body); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	req := httptest.NewRequest(method, path, &buf)
+	if password != "" {
+		req.Header.Set("Authorization", "Bearer "+password)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if out != nil {
+		if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil {
+			h.t.Fatalf("%s %s: cannot decode %q: %v", method, path, rec.Body.String(), err)
+		}
+	}
+	return rec.Code
+}
+
+type importAnswer struct {
+	OK      int            `json:"ok"`
+	Failed  int            `json:"failed"`
+	Results []importResult `json:"results"`
+}
+
+func (h *harness) mustImport(items ...map[string]any) importAnswer {
+	h.t.Helper()
+	var out importAnswer
+	if code := h.call("POST", "/api/admin/import", map[string]any{"items": items}, &out); code != 200 {
+		h.t.Fatalf("import answered %d", code)
+	}
+	return out
+}
+
+func (h *harness) cards() []Card {
+	var out []Card
+	h.app.store.View(func(d *Data) { out = append(out, d.Cards...) })
+	return out
+}
+
+func TestAdminNeedsPassword(t *testing.T) {
+	h := newHarness(t, 0)
+	for _, pw := range []string{"", "wrong"} {
+		if code := h.do(h.admin, "GET", "/api/admin/state", pw, nil, nil); code != http.StatusUnauthorized {
+			t.Errorf("password %q: got %d, want 401", pw, code)
+		}
+	}
+	if code := h.call("GET", "/api/admin/state", nil, nil); code != 200 {
+		t.Errorf("right password: got %d", code)
+	}
+	// The public port has no admin routes at all.
+	if code := h.do(h.public, "POST", "/api/admin/import", "secret", map[string]any{}, nil); code == 200 {
+		t.Error("public handler answered an admin route")
+	}
+}
+
+func TestLoginCookie(t *testing.T) {
+	h := newHarness(t, 0)
+	body := strings.NewReader(`{"password":"secret"}`)
+	rec := httptest.NewRecorder()
+	h.admin.ServeHTTP(rec, httptest.NewRequest("POST", "/api/admin/login", body))
+	if rec.Code != 200 || len(rec.Result().Cookies()) != 1 {
+		t.Fatalf("login: code %d, cookies %d", rec.Code, len(rec.Result().Cookies()))
+	}
+	req := httptest.NewRequest("GET", "/api/admin/state", nil)
+	req.AddCookie(rec.Result().Cookies()[0])
+	rec2 := httptest.NewRecorder()
+	h.admin.ServeHTTP(rec2, req)
+	if rec2.Code != 200 {
+		t.Errorf("cookie session: got %d", rec2.Code)
+	}
+}
+
+func TestImportResolvesSetNumberAndVariant(t *testing.T) {
+	h := newHarness(t, 0)
+	out := h.mustImport(
+		map[string]any{"set": "PAR", "number": "125/182", "name": "Steelix", "variant": "reverse", "qty": 2}, // printed code
+		map[string]any{"set": "paradosso temporale", "number": 125},                                          // name, numeric number, default variant
+		map[string]any{"set": "sv04", "number": "1", "name": "Pikachu"},                                      // id, no leading zeros, wrong name
+		map[string]any{"set": "sv04", "number": "999"},                                                       // no such card
+		map[string]any{"set": "Nonexistent", "number": "1"},                                                  // no such set
+	)
+	if out.OK != 3 || out.Failed != 2 {
+		t.Fatalf("ok=%d failed=%d, want 3 and 2: %+v", out.OK, out.Failed, out.Results)
+	}
+	r := out.Results
+	if r[0].Card.ID != "sv04-125_reverse" || r[0].NewQty != 2 || *r[0].Card.Market != 0.19 {
+		t.Errorf("reverse row: %+v market %v", r[0].Card, r[0].Card.Market)
+	}
+	// Steelix has no normal print, so the default is holo, priced from the base column.
+	if r[1].Card.Variant != "holo" || *r[1].Card.Market != 0.1 {
+		t.Errorf("default variant row: %+v", r[1].Card)
+	}
+	if r[2].Card.Number != "001" || r[2].Card.Variant != "normal" || len(r[2].Warnings) != 1 {
+		t.Errorf("leading zero row: %+v warnings %v", r[2].Card, r[2].Warnings)
+	}
+	if r[3].Error == "" || r[4].Error == "" {
+		t.Errorf("bad rows must explain themselves: %q %q", r[3].Error, r[4].Error)
+	}
+	if n := len(h.cards()); n != 3 {
+		t.Errorf("stored %d cards, want 3", n)
+	}
+	// Importing the same card again adds to the quantity.
+	if again := h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"}); again.Results[0].NewQty != 3 {
+		t.Errorf("second import: newQty %d, want 3", again.Results[0].NewQty)
+	}
+}
+
+func TestDryRunSavesNothing(t *testing.T) {
+	h := newHarness(t, 0)
+	var out importAnswer
+	h.call("POST", "/api/admin/import", map[string]any{"dryRun": true, "items": []map[string]any{{"set": "sv04", "number": "125"}}}, &out)
+	if out.OK != 1 || len(h.cards()) != 0 {
+		t.Errorf("dry run: ok=%d stored=%d", out.OK, len(h.cards()))
+	}
+}
+
+func TestPublicViewHidesPrivateData(t *testing.T) {
+	h := newHarness(t, 0.5)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse", "qty": 3})
+	h.call("POST", "/api/admin/reserve", map[string]any{"items": []map[string]any{{"id": "sv04-125_reverse", "qty": 1}}}, nil)
+	h.call("POST", "/api/admin/sell", map[string]any{"items": []map[string]any{{"id": "sv04-125_reverse"}}, "buyer": "misty", "total": 4}, nil)
+
+	rec := httptest.NewRecorder()
+	h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/collection", nil))
+	raw := rec.Body.String()
+	for _, secret := range []string{"misty", "sales", "market", "secret"} {
+		if strings.Contains(raw, secret) {
+			t.Errorf("public answer leaks %q: %s", secret, raw)
+		}
+	}
+	var pub struct {
+		Owner string       `json:"owner"`
+		Cards []publicCard `json:"cards"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &pub); err != nil {
+		t.Fatal(err)
+	}
+	// 3 owned, 1 sold (which used up the reservation) leaves 2 on offer.
+	c := pub.Cards[0]
+	if pub.Owner != "Ash" || c.Qty != 2 || c.Reserved || *c.Price != 0.5 {
+		t.Errorf("public card: %+v price %v", c, *c.Price)
+	}
+}
+
+func TestReserveSellAndUndo(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse", "qty": 2})
+	items := map[string]any{"items": []map[string]any{{"id": "sv04-125_reverse", "qty": 2}}}
+
+	if code := h.call("POST", "/api/admin/reserve", items, nil); code != 200 || h.cards()[0].Reserved != 2 {
+		t.Fatalf("reserve: code %d, cards %+v", code, h.cards())
+	}
+	if code := h.call("POST", "/api/admin/reserve", items, nil); code != 400 {
+		t.Errorf("reserving more than owned: got %d, want 400", code)
+	}
+	if h.call("POST", "/api/admin/release", items, nil); h.cards()[0].Reserved != 0 {
+		t.Errorf("release left %d reserved", h.cards()[0].Reserved)
+	}
+	too := map[string]any{"items": []map[string]any{{"id": "sv04-125_reverse", "qty": 3}}}
+	if code := h.call("POST", "/api/admin/sell", too, nil); code != 400 || h.cards()[0].Qty != 2 {
+		t.Errorf("overselling: code %d qty %d", code, h.cards()[0].Qty)
+	}
+	var sale Sale
+	if code := h.call("POST", "/api/admin/sell", items, &sale); code != 200 {
+		t.Fatalf("sell: %d", code)
+	}
+	if sale.Total != 0.38 || len(h.cards()) != 0 {
+		t.Errorf("sale total %v, cards left %d", sale.Total, len(h.cards()))
+	}
+	if code := h.call("DELETE", "/api/admin/sales/"+sale.ID+"?restore=1", nil, nil); code != 200 {
+		t.Fatalf("undo: %d", code)
+	}
+	if c := h.cards(); len(c) != 1 || c[0].Qty != 2 {
+		t.Errorf("after undo: %+v", c)
+	}
+}
+
+func TestPatchCard(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse", "qty": 2})
+	path := "/api/admin/cards/sv04-125_reverse"
+
+	h.call("PATCH", path, map[string]any{"price": 3.5, "keep": true}, nil)
+	if c := h.cards()[0]; c.Price == nil || *c.Price != 3.5 || !c.Keep {
+		t.Errorf("after price patch: %+v", c)
+	}
+	h.call("PATCH", path, json.RawMessage(`{"price":null}`), nil)
+	if c := h.cards()[0]; c.Price != nil {
+		t.Errorf("price not cleared: %v", *c.Price)
+	}
+	// Changing the variant renames the entry and reprices it.
+	h.call("PATCH", path, map[string]any{"variant": "holo"}, nil)
+	if c := h.cards()[0]; c.ID != "sv04-125_holo" || *c.Market != 0.1 {
+		t.Errorf("after variant patch: %+v market %v", c, *c.Market)
+	}
+	if code := h.call("PATCH", "/api/admin/cards/nope", map[string]any{"qty": 1}, nil); code != 404 {
+		t.Errorf("unknown card: got %d", code)
+	}
+}
+
+func TestSyncPrices(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"})
+	stale := 9.99
+	_ = h.app.store.Update(func(d *Data) error { d.Cards[0].Market = &stale; return nil })
+	n, err := h.app.SyncPrices(t.Context())
+	if err != nil || n != 1 || *h.cards()[0].Market != 0.19 {
+		t.Errorf("sync: n=%d err=%v market=%v", n, err, *h.cards()[0].Market)
+	}
+}
+
+func TestWanted(t *testing.T) {
+	h := newHarness(t, 0)
+	var w Wanted
+	if code := h.call("POST", "/api/admin/wanted", map[string]any{"set": "PAR", "number": "1", "note": "any condition"}, &w); code != 200 || w.Name != "Surskit" {
+		t.Fatalf("add wanted: %d %+v", code, w)
+	}
+	if code := h.call("DELETE", "/api/admin/wanted/sv04-001", nil, nil); code != 200 {
+		t.Errorf("delete wanted: %d", code)
+	}
+}
+
+func TestStoreSurvivesRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "collection.json")
+	s, _ := OpenStore(path)
+	if err := s.Update(func(d *Data) error { d.Cards = append(d.Cards, Card{ID: "a_normal", Qty: 1}); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	again, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.View(func(d *Data) {
+		if len(d.Cards) != 1 || d.Cards[0].ID != "a_normal" {
+			t.Errorf("reloaded %+v", d.Cards)
+		}
+	})
+}
