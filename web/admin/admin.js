@@ -185,11 +185,12 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
       return { found, missing };
     }
     for (const line of text.split('\n')) {
-      const m = line.match(/^\W*(?:(\d+)\s*[×x]\s*)?(.+?)\s*\((.+)\s+(\S+?)(?:\/\S+)?,\s*([^)]+)\)/);
+      const m = line.match(/^\W*(?:(\d+)\s*[×x]\s*)?(.+?)\s*\((.+?)\s+([^\s\/,)]+)(?:\/[^\s,)]+)?(?:,\s*([^)]+))?\)/);
       if (!m) continue;
-      const variant = VARIANT_WORDS[fold(m[5])];
+      const variant = m[5] ? VARIANT_WORDS[fold(m[5])] : 'normal'; // a line without a version is the normal print
       const c = S.data.cards.find((x) => fold(x.setName) === fold(m[3]) && fold(x.number) === fold(m[4]) && (!variant || x.variant === variant));
-      if (c) found.push([c.id, parseInt(m[1], 10) || 1]); else missing.push(`${m[2]} (${m[3]} ${m[4]})`);
+      if (c) found.push([c.id, parseInt(m[1], 10) || 1]);
+      else if (/^\s*[•·*-]/.test(line)) missing.push(`${m[2]} (${m[3]} ${m[4]})`); // other lines, like the total, are not cards
     }
     return { found, missing };
   }

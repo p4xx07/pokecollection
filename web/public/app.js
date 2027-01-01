@@ -22,7 +22,7 @@
       copy: 'Copia messaggio', copied: 'Messaggio copiato', openVinted: 'Apri Vinted', vinted: 'Profilo Vinted',
       preview: 'Anteprima del messaggio', clear: 'Svuota la richiesta',
       set: 'Set', number: 'Numero', rarity: 'Rarità', version: 'Versione', available: 'Disponibili', noteLabel: 'Note',
-      msgHello: 'Ciao! Mi interessano queste carte della tua collezione:', msgTotal: 'Totale: {0} ({1})', msgAsk: 'prezzo da concordare',
+      msgHello: 'Ciao! Vorrei queste carte della tua collezione:', msgTotal: 'Totale: {0} ({1})', msgBye: 'Mi prepari l\'ordine? Grazie!', msgAsk: 'prezzo da concordare',
       progress: '{0} di {1}', showMissing: 'Mostra mancanti', hideMissing: 'Nascondi mancanti', missing: 'Manca', complete: 'Completo',
       gone: 'Alcune carte della richiesta non sono più disponibili e sono state tolte.',
       loadError: 'Impossibile caricare la collezione. Riprova tra poco.',
@@ -46,7 +46,7 @@
       copy: 'Copy message', copied: 'Message copied', openVinted: 'Open Vinted', vinted: 'Vinted profile',
       preview: 'Message preview', clear: 'Clear the request',
       set: 'Set', number: 'Number', rarity: 'Rarity', version: 'Version', available: 'Available', noteLabel: 'Notes',
-      msgHello: 'Hi! I am interested in these cards from your collection:', msgTotal: 'Total: {0} ({1})', msgAsk: 'price on request',
+      msgHello: 'Hi! I would like these cards from your collection:', msgTotal: 'Total: {0} ({1})', msgBye: 'Could you set up the order? Thanks!', msgAsk: 'price on request',
       progress: '{0} of {1}', showMissing: 'Show missing', hideMissing: 'Hide missing', missing: 'Missing', complete: 'Complete',
       gone: 'Some cards in the request are no longer available and were removed.',
       loadError: 'Could not load the collection. Try again shortly.',
@@ -123,11 +123,10 @@
   function message() {
     const lines = cartLines().map(({ c, n }) => {
       const price = c.price == null ? t('msgAsk') : money(c.price * n);
-      return `• ${n > 1 ? n + '× ' : ''}${c.name} (${c.setName} ${num(c)}, ${t(c.variant)}) ${price}`;
+      return `• ${n > 1 ? n + '× ' : ''}${c.name} (${c.setName} ${num(c)}${c.variant === 'normal' ? '' : ', ' + t(c.variant)}) ${price}`;
     });
     const { count, sum } = cartTotals();
-    const link = location.origin + location.pathname + '#r=' + encodeCart();
-    return [t('msgHello'), '', ...lines, '', t('msgTotal', money(sum), nCards(count)), '', link].join('\n');
+    return [t('msgHello'), '', ...lines, '', t('msgTotal', money(sum), nCards(count)), '', t('msgBye')].join('\n');
   }
 
   /* ── rendering ───────────────────────────── */

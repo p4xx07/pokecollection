@@ -24,7 +24,7 @@ A self-hosted page for one person's Pokémon card collection. Link it from your 
 
 ## What visitors see
 
-Visitors add cards to a request. The site writes the message and a link that reopens the same selection.
+Visitors add cards to a request. The site writes the message for the Vinted chat. The page address keeps the selection, so it survives a reload.
 
 ![A request with the generated message](docs/request.jpg)
 
@@ -147,7 +147,7 @@ If you use Claude Code or a similar agent in a clone of this repository, it can 
 ## Selling
 
 1. A buyer picks cards on your site and pastes the generated message in the Vinted chat.
-2. Open the admin **Request** tab and paste that message (or its link). The cards are loaded.
+2. Open the admin **Request** tab and paste that message. The cards are loaded.
 3. Press **Reserve** while you wait for payment. Visitors can no longer request those cards.
 4. When the order is paid, press **Mark as sold**. The cards leave the collection and the sale is stored in your private history. If the deal falls through, press **Release**.
 
