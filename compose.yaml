@@ -9,7 +9,7 @@ services:
       # Shown in the page title: "Le carte di <name>".
       OWNER_NAME: ${OWNER_NAME:-}
       # Link to your Vinted profile, shown as a button.
-      VINTED_URL: ${VINTED_URL:-}
+      VINTED_URL: ${VINTED_URL:-https://www.vinted.it/member/89562099}
       # Language of the site and of the card names: it, en, fr, de, es, pt.
       SITE_LANG: ${SITE_LANG:-it}
       # Optional line shown under the title, for example shipping terms.
