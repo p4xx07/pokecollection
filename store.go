@@ -62,12 +62,27 @@ type Sale struct {
 	Items []SaleItem `json:"items"`
 }
 
+// Frame is a shaped board on the showcase page. Cards has one entry per slot
+// of the shape; an empty string is an empty slot.
+type Frame struct {
+	ID    string   `json:"id"`
+	Name  string   `json:"name,omitempty"`
+	Style string   `json:"style"`
+	Color string   `json:"color"`
+	Cards []string `json:"cards"`
+}
+
+// frameSlots is how many cards each frame shape holds.
+var frameSlots = map[string]int{"single": 1, "trio": 3, "diamond": 4, "ball": 3, "shield": 5, "poster": 4}
+var frameColors = map[string]bool{"gold": true, "silver": true, "crimson": true, "emerald": true, "violet": true}
+
 type Data struct {
 	Version        int      `json:"version"`
 	Cards          []Card   `json:"cards"`
 	Wanted         []Wanted `json:"wanted"`
 	Sales          []Sale   `json:"sales"`
 	Showcase       []string `json:"showcase,omitempty"` // card ids in binder order, for the showcase page
+	Frames         []Frame  `json:"frames,omitempty"`   // shaped display frames on the showcase page
 	PricesSyncedAt string   `json:"pricesSyncedAt,omitempty"`
 	UpdatedAt      string   `json:"updatedAt,omitempty"`
 }
@@ -92,6 +107,13 @@ func (d *Data) removeCard(id string) {
 		if x == id {
 			d.Showcase = append(d.Showcase[:i:i], d.Showcase[i+1:]...)
 			break
+		}
+	}
+	for _, f := range d.Frames {
+		for k, x := range f.Cards {
+			if x == id {
+				f.Cards[k] = ""
+			}
 		}
 	}
 }

@@ -3,10 +3,19 @@
   'use strict';
 
   const I18N = {
-    it: { title: 'La vetrina di {0}', titleAnon: 'La vetrina', eyebrow: 'Collezione Pokémon', back: 'Tutte le carte', prev: 'Pagina precedente', next: 'Pagina successiva', pages: 'Pagine {0} di {1}', page: 'Pagina {0} di {1}', close: 'Chiudi', holo: 'Holo', reverse: 'Reverse', empty: 'Ancora nessuna carta in vetrina.', loadError: 'Impossibile caricare la vetrina. Riprova tra poco.' },
-    en: { title: '{0}\'s showcase', titleAnon: 'Showcase', eyebrow: 'Pokémon collection', back: 'All cards', prev: 'Previous page', next: 'Next page', pages: 'Pages {0} of {1}', page: 'Page {0} of {1}', close: 'Close', holo: 'Holo', reverse: 'Reverse', empty: 'No cards in the showcase yet.', loadError: 'Could not load the showcase. Try again shortly.' },
+    it: { binder: 'Raccoglitore', frames: 'Cornici', title: 'La vetrina di {0}', titleAnon: 'La vetrina', eyebrow: 'Collezione Pokémon', back: 'Tutte le carte', prev: 'Pagina precedente', next: 'Pagina successiva', pages: 'Pagine {0} di {1}', page: 'Pagina {0} di {1}', close: 'Chiudi', holo: 'Holo', reverse: 'Reverse', empty: 'Ancora nessuna carta in vetrina.', loadError: 'Impossibile caricare la vetrina. Riprova tra poco.' },
+    en: { binder: 'Binder', frames: 'Frames', title: '{0}\'s showcase', titleAnon: 'Showcase', eyebrow: 'Pokémon collection', back: 'All cards', prev: 'Previous page', next: 'Next page', pages: 'Pages {0} of {1}', page: 'Page {0} of {1}', close: 'Close', holo: 'Holo', reverse: 'Reverse', empty: 'No cards in the showcase yet.', loadError: 'Could not load the showcase. Try again shortly.' },
   };
   const PER = 9; // pockets on a page
+  // Where each card sits in a frame shape: centre x and y, width (all in % of the board), rotation.
+  const SLOTS = {
+    single: [[50, 50, 66, 0]],
+    trio: [[21, 54, 25, -6], [50, 47, 28, 0], [79, 54, 25, 6]],
+    diamond: [[50, 26, 19, 0], [27, 50, 19, 0], [73, 50, 19, 0], [50, 74, 19, 0]],
+    ball: [[30, 52, 25, -10], [50, 48, 27, 0], [70, 52, 25, 10]],
+    poster: [[17.5, 29.5, 21, 0], [39.5, 29.5, 21, 0], [17.5, 70.5, 21, 0], [39.5, 70.5, 21, 0]], // four cards edge to edge, title beside them
+    shield: [[24, 25, 21, 0], [50, 25, 21, 0], [76, 25, 21, 0], [37, 60, 21, 0], [63, 60, 21, 0]],
+  };
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,19 +23,38 @@
 
   let L = I18N.it;
   const t = (k, ...a) => (L[k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[i]);
-  let cards = [], byId = new Map();
+  let cards = [], byId = new Map(), frames = [];
   let at = 0;        // index of the first page on screen
   let busy = false;
 
   const step = () => (narrow.matches ? 1 : 2);
   const pageCount = () => { const n = Math.max(1, Math.ceil(cards.length / PER)); return narrow.matches ? n : n + (n % 2); };
 
+  const cardHTML = (c, k) => `<button class="card${c.variant === 'normal' ? '' : ' foil'}" data-id="${esc(c.id)}" aria-label="${esc(c.name)}" style="--i:${k}">
+          <img src="${esc(c.image)}/low.webp" srcset="${esc(c.image)}/low.webp 245w, ${esc(c.image)}/high.webp 600w" sizes="(max-width: 820px) 28vw, 170px" alt="" draggable="false"></button>`;
+  function wallHTML() {
+    return frames.map((f, n) => `<figure class="frame f-${esc(f.style)} c-${esc(f.color)}" style="--n:${n}">
+        <div class="board"><div class="rim"></div><div class="mat"></div>${SLOTS[f.style].map(([x, y, w, r], k) => {
+          const c = byId.get(f.cards[k]);
+          return `<div class="slot${c ? '' : ' open'}" style="--x:${x}%;--y:${y}%;--sw:${w}%;--r:${r}deg">${c && c.image ? cardHTML(c, k) : ''}</div>`;
+        }).join('')}${f.style === 'poster' ? `<div class="bolt"></div><p class="ptitle">${esc(f.name || '')}</p>` : ''}</div>
+        <figcaption>${f.style === 'poster' ? '' : esc(f.name || '')}</figcaption>
+      </figure>`).join('');
+  }
+  function mode(m, push) {
+    const on = m === 'frames' && frames.length > 0;
+    document.body.classList.toggle('frames', on);
+    $('#wall').hidden = !on;
+    if (on && !$('#wall').innerHTML) $('#wall').innerHTML = wallHTML();
+    document.querySelectorAll('#modes button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'frames') === on)));
+    if (push) history.replaceState(null, '', on ? '#cornici' : location.pathname + location.search);
+  }
+
   function pageHTML(i) {
     let h = '';
     for (let k = 0; k < PER; k++) {
       const c = i >= 0 ? cards[i * PER + k] : null;
-      h += c ? `<div class="pocket"><button class="card${c.variant === 'normal' ? '' : ' foil'}" data-id="${esc(c.id)}" aria-label="${esc(c.name)}" style="--i:${k}">
-          <img src="${esc(c.image)}/low.webp" srcset="${esc(c.image)}/low.webp 245w, ${esc(c.image)}/high.webp 600w" sizes="(max-width: 820px) 28vw, 170px" alt="" draggable="false"></button></div>`
+      h += c ? `<div class="pocket">${cardHTML(c, k)}</div>`
         : '<div class="pocket"></div>';
     }
     return h;
@@ -110,7 +138,8 @@
     narrow.addEventListener('change', show);
 
     const book = $('#book');
-    book.addEventListener('click', (e) => { const b = e.target.closest('.card'); if (b && !busy) open(b.dataset.id); });
+    document.addEventListener('click', (e) => { const b = e.target.closest('.card'); if (b && !busy) open(b.dataset.id); });
+    $('#modes').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) mode(b.dataset.mode, true); });
     // Swipe to turn the page.
     let x0 = null;
     book.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
@@ -127,14 +156,14 @@
       el.style.setProperty('--py', (y * 100).toFixed(1) + '%');
     };
     if (!still) {
-      book.addEventListener('pointermove', (e) => {
-        const el = e.target.closest('.card');
+      document.addEventListener('pointermove', (e) => {
+        const el = e.target.closest && e.target.closest('.card');
         if (!el || e.pointerType === 'touch' || busy) return;
         el.classList.add('tilting');
         tilt(el, e, 18);
       });
-      book.addEventListener('pointerout', (e) => {
-        const el = e.target.closest('.card');
+      document.addEventListener('pointerout', (e) => {
+        const el = e.target.closest && e.target.closest('.card');
         if (!el || el.contains(e.relatedTarget)) return;
         el.classList.remove('tilting');
         el.style.removeProperty('--rx'); el.style.removeProperty('--ry');
@@ -181,7 +210,13 @@
     cards = (D.showcase || []).map((id) => byId.get(id)).filter((c) => c && c.image);
     // Nothing picked yet: show the most valuable cards.
     if (!cards.length) cards = D.cards.filter((c) => c.image).sort((a, b) => (b.price || 0) - (a.price || 0)).slice(0, 2 * PER);
+    frames = (D.frames || []).filter((f) => SLOTS[f.style] && f.cards.some((id) => byId.has(id)));
+    if (frames.length) {
+      document.querySelectorAll('#modes button').forEach((b) => { b.textContent = t(b.dataset.mode); });
+      $('#modes').hidden = false;
+    }
     show();
+    mode(/^#(cornici|frames)$/.test(location.hash) ? 'frames' : 'binder');
     if (!cards.length) $('#where').textContent = t('empty');
   }
   start();

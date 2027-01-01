@@ -380,3 +380,40 @@ func TestShowcase(t *testing.T) {
 		t.Errorf("showcase page: status %d", rec.Code)
 	}
 }
+
+func TestFrames(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"}, map[string]any{"set": "sv04", "number": "1"})
+	put := func(frames ...map[string]any) int {
+		return h.call("PUT", "/api/admin/frames", map[string]any{"frames": frames}, nil)
+	}
+	if code := put(map[string]any{"style": "star"}); code != 400 {
+		t.Errorf("unknown shape: status %d", code)
+	}
+	if code := put(map[string]any{"style": "trio", "cards": []string{"nope"}}); code != 400 {
+		t.Errorf("unknown card: status %d", code)
+	}
+	if code := put(map[string]any{"style": "trio", "color": "violet", "name": " I miei preferiti ", "cards": []string{"sv04-125_reverse", "", "sv04-001_normal", "sv04-001_normal"}}); code != 200 {
+		t.Fatalf("set frames: status %d", code)
+	}
+	public := func() []Frame {
+		rec := httptest.NewRecorder()
+		h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/collection", nil))
+		var out struct {
+			Frames []Frame `json:"frames"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Frames
+	}
+	f := public()[0]
+	if f.Name != "I miei preferiti" || f.Color != "violet" || f.ID == "" || len(f.Cards) != 3 || f.Cards[0] != "sv04-125_reverse" || f.Cards[1] != "" || f.Cards[2] != "sv04-001_normal" {
+		t.Errorf("frame: %+v", f)
+	}
+	// Deleting a card empties its slot and keeps the others in place.
+	h.call("DELETE", "/api/admin/cards/sv04-125_reverse", nil, nil)
+	if f := public()[0]; f.Cards[0] != "" || f.Cards[2] != "sv04-001_normal" {
+		t.Errorf("after delete: %+v", f)
+	}
+}

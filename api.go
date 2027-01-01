@@ -114,7 +114,8 @@ func (a *App) publicHandler(static fs.FS) http.Handler {
 			Cards     []publicCard `json:"cards"`
 			Wanted    []Wanted     `json:"wanted"`
 			Showcase  []string     `json:"showcase"`
-		}{Showcase: []string{}, Owner: a.cfg.Owner, Vinted: a.cfg.Vinted, Lang: a.cfg.Lang, Note: a.cfg.Note, Cards: []publicCard{}, Wanted: []Wanted{}}
+			Frames    []Frame      `json:"frames"`
+		}{Showcase: []string{}, Frames: []Frame{}, Owner: a.cfg.Owner, Vinted: a.cfg.Vinted, Lang: a.cfg.Lang, Note: a.cfg.Note, Cards: []publicCard{}, Wanted: []Wanted{}}
 		a.store.View(func(d *Data) {
 			out.UpdatedAt = d.UpdatedAt
 			for i := range d.Cards {
@@ -131,6 +132,15 @@ func (a *App) publicHandler(static fs.FS) http.Handler {
 				if d.card(id) != nil {
 					out.Showcase = append(out.Showcase, id)
 				}
+			}
+			for _, f := range d.Frames {
+				f.Cards = append([]string{}, f.Cards...)
+				for k, id := range f.Cards {
+					if d.card(id) == nil {
+						f.Cards[k] = ""
+					}
+				}
+				out.Frames = append(out.Frames, f)
 			}
 		})
 		writeJSON(w, http.StatusOK, out)
@@ -230,6 +240,7 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	mux.Handle("POST /api/admin/wanted", auth(a.addWanted))
 	mux.Handle("DELETE /api/admin/wanted/{id}", auth(a.deleteWanted))
 	mux.Handle("PUT /api/admin/showcase", auth(a.setShowcase))
+	mux.Handle("PUT /api/admin/frames", auth(a.setFrames))
 	mux.Handle("POST /api/admin/sync-prices", auth(func(w http.ResponseWriter, r *http.Request) error {
 		n, err := a.SyncPrices(r.Context())
 		if err != nil {
@@ -271,6 +282,7 @@ func (a *App) state(w http.ResponseWriter, r *http.Request) error {
 		d.Wanted = append([]Wanted{}, src.Wanted...)
 		d.Sales = append([]Sale{}, src.Sales...)
 		d.Showcase = append([]string{}, src.Showcase...)
+		d.Frames = append([]Frame{}, src.Frames...)
 	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"owner": a.cfg.Owner, "vinted": a.cfg.Vinted, "lang": a.cfg.Lang,
@@ -824,6 +836,61 @@ func (a *App) setShowcase(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ids": ids})
+	return nil
+}
+
+// setFrames replaces the frames on the showcase page, in display order.
+func (a *App) setFrames(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Frames []Frame `json:"frames"`
+	}
+	if err := readJSON(w, r, &in); err != nil {
+		return err
+	}
+	if len(in.Frames) > 60 {
+		return badRequest("at most 60 frames")
+	}
+	frames := []Frame{}
+	err := a.store.Update(func(d *Data) error {
+		used := map[string]bool{}
+		for i, f := range in.Frames {
+			slots, ok := frameSlots[f.Style]
+			if !ok {
+				return badRequest("frame %d: unknown shape %q (single, trio, diamond, ball, shield, poster)", i+1, f.Style)
+			}
+			if f.Color == "" {
+				f.Color = "gold"
+			}
+			if !frameColors[f.Color] {
+				return badRequest("frame %d: unknown colour %q (gold, silver, crimson, emerald, violet)", i+1, f.Color)
+			}
+			cards := make([]string, slots)
+			for k := 0; k < slots && k < len(f.Cards); k++ {
+				if id := f.Cards[k]; id != "" {
+					if d.card(id) == nil {
+						return badRequest("frame %d: no card with id %q in the collection", i+1, id)
+					}
+					cards[k] = id
+				}
+			}
+			f.Cards = cards
+			f.Name = strings.TrimSpace(f.Name)
+			if len([]rune(f.Name)) > 60 {
+				f.Name = string([]rune(f.Name)[:60])
+			}
+			if f.ID == "" || used[f.ID] {
+				f.ID = fmt.Sprintf("f%d-%d", time.Now().UnixMilli(), i)
+			}
+			used[f.ID] = true
+			frames = append(frames, f)
+		}
+		d.Frames = frames
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"frames": frames})
 	return nil
 }
 

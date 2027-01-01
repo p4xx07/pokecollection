@@ -294,6 +294,12 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   const shown = () => (S.data.showcase || []).filter((id) => card(id));
   const saveShown = (ids, msg) => run(() => api('PUT', 'showcase', { ids }), msg);
   const cardLabel = (c) => `${c.name} · ${c.setName} ${c.number} · ${VARIANTS[c.variant] || c.variant} (${c.id})`;
+  const SHAPES = { single: 'Single card', trio: 'Trio', diamond: 'Diamond (4)', ball: 'Ball (3)', shield: 'Shield (5)', poster: 'Poster (4, side by side)' };
+  const SHAPE_SLOTS = { single: 1, trio: 3, diamond: 4, ball: 3, shield: 5, poster: 4 };
+  const COLORS = { gold: 'Gold', silver: 'Silver', crimson: 'Crimson', emerald: 'Emerald', violet: 'Violet' };
+  const opts = (map, sel) => Object.entries(map).map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('');
+  // editFrames applies a change to a copy of the frames and saves the whole list.
+  const editFrames = (fn, msg) => { const frames = JSON.parse(JSON.stringify(S.data.frames || [])); if (fn(frames) !== false) run(() => api('PUT', 'frames', { frames }), msg); };
   const showcaseView = {
     html: () => `<section class="panel">
         <h2>Showcase</h2>
@@ -304,8 +310,35 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
         </form>
         <datalist id="cardlist"></datalist>
       </section>
-      <div id="showBody"></div>`,
+      <div id="showBody"></div>
+      <section class="panel" style="margin-top:28px">
+        <h2>Frames</h2>
+        <p class="hint">Shaped frames for a few cards each. They appear under <b>Cornici</b> on the showcase page, which you can link as <code>/vetrina#cornici</code>.</p>
+        <form id="frameForm" class="form">
+          <label class="grow">Title<input class="field" name="name" placeholder="Optional, shown under the frame" autocomplete="off" maxlength="60"></label>
+          <label>Shape<select class="field w-m" name="style">${opts(SHAPES)}</select></label>
+          <label>Colour<select class="field w-m" name="color">${opts(COLORS)}</select></label>
+          <button class="btn">New frame</button>
+        </form>
+        <datalist id="allcards"></datalist>
+      </section>
+      <div id="frameBody"></div>`,
     update() {
+      $('#allcards').innerHTML = S.data.cards.map((c) => `<option value="${esc(cardLabel(c))}">`).join('');
+      const fr = S.data.frames || [];
+      $('#frameBody').innerHTML = fr.map((f, i) => `<div class="fr" data-fid="${esc(f.id)}">
+          <div class="form">
+            <label class="grow">Title<input class="field" data-ff="name" value="${esc(f.name || '')}" maxlength="60" autocomplete="off"></label>
+            <label>Shape<select class="field w-m" data-ff="style">${opts(SHAPES, f.style)}</select></label>
+            <label>Colour<select class="field w-m" data-ff="color">${opts(COLORS, f.color)}</select></label>
+            <div class="fracts"><button class="icon" data-act="frMove" data-d="-1" title="Earlier" aria-label="Move frame earlier"${i === 0 ? ' disabled' : ''}>‹</button><button class="icon" data-act="frMove" data-d="1" title="Later" aria-label="Move frame later"${i === fr.length - 1 ? ' disabled' : ''}>›</button><button class="icon del" data-act="frDel" title="Delete frame" aria-label="Delete frame">×</button></div>
+          </div>
+          <div class="frslots">${f.cards.map((id, k) => {
+            const c = id && card(id);
+            return c ? `<div class="frslot" data-k="${k}">${thumb(c)}<b>${esc(c.name)}</b><button class="linkbtn" data-act="frClear">Remove</button></div>`
+              : `<div class="frslot" data-k="${k}"><span class="thumb"></span><input class="field" data-fslot list="allcards" placeholder="Card ${k + 1}" aria-label="Card for slot ${k + 1}" autocomplete="off"></div>`;
+          }).join('')}</div>
+        </div>`).join('');
       const ids = shown(), inside = new Set(ids);
       $('#cardlist').innerHTML = S.data.cards.filter((c) => !inside.has(c.id)).map((c) => `<option value="${esc(cardLabel(c))}">`).join('');
       if (!ids.length) { $('#showBody').innerHTML = '<div class="empty"><b>No cards picked</b>Until you add some, the page shows your 18 most valuable cards.</div>'; return; }
@@ -354,6 +387,10 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
       }, (r) => `Added ${r.card.name}. You now own ${r.newQty}.`);
     } else if (f.id === 'wantForm') {
       run(async () => { const w = await api('POST', 'wanted', { set: setValue(f.set.value), number: f.number.value.trim(), note: f.note.value }); f.number.value = ''; f.note.value = ''; return w; }, (w) => `${w.name} is on your wanted list.`);
+    } else if (f.id === 'frameForm') {
+      const fr = { name: f.name.value, style: f.style.value, color: f.color.value, cards: [] };
+      f.name.value = '';
+      editFrames((frames) => { frames.push(fr); }, 'Frame added. Pick its cards below.');
     } else if (f.id === 'showForm') {
       const m = f.card.value.match(/\(([^()]+)\)\s*$/);
       const c = m && card(m[1]);
@@ -398,6 +435,9 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
         break;
       }
       case 'star': { const ids = shown(); saveShown(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id], ids.includes(id) ? 'Removed from the showcase.' : 'Added to the showcase.'); break; }
+      case 'frDel': { const fid = b.closest('.fr').dataset.fid; if (confirm('Delete this frame? The cards stay in your collection.')) editFrames((frames) => { frames.splice(frames.findIndex((x) => x.id === fid), 1); }, 'Frame deleted.'); break; }
+      case 'frMove': { const fid = b.closest('.fr').dataset.fid; editFrames((frames) => { const i = frames.findIndex((x) => x.id === fid), j = i + parseInt(b.dataset.d, 10); if (j < 0 || j >= frames.length) return false; [frames[i], frames[j]] = [frames[j], frames[i]]; }); break; }
+      case 'frClear': { const fid = b.closest('.fr').dataset.fid, k = +b.closest('.frslot').dataset.k; editFrames((frames) => { frames.find((x) => x.id === fid).cards[k] = ''; }); break; }
       case 'shDrop': saveShown(shown().filter((x) => x !== id), 'Removed from the showcase.'); break;
       case 'shMove': {
         const ids = shown(), i = ids.indexOf(id), j = i + parseInt(b.dataset.d, 10);
@@ -454,6 +494,22 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   });
 
   main.addEventListener('change', (e) => {
+    const box = e.target.closest('.fr');
+    if (box) {
+      const el = e.target, fid = box.dataset.fid;
+      if (el.dataset.ff) editFrames((frames) => {
+        const f = frames.find((x) => x.id === fid);
+        f[el.dataset.ff] = el.value;
+        if (el.dataset.ff === 'style') { f.cards.length = SHAPE_SLOTS[f.style]; f.cards = Array.from(f.cards, (x) => x || ''); }
+      });
+      else if ('fslot' in el.dataset && el.value.trim()) {
+        const m = el.value.match(/\(([^()]+)\)\s*$/), c = m && card(m[1]);
+        if (!c) { toast('Pick a card from the list.', true); return; }
+        const k = +el.closest('.frslot').dataset.k;
+        editFrames((frames) => { frames.find((x) => x.id === fid).cards[k] = c.id; });
+      }
+      return;
+    }
     const el = e.target, row = el.closest('.row[data-id]');
     if (!row || !el.dataset.f) return;
     const path = 'cards/' + encodeURIComponent(row.dataset.id);

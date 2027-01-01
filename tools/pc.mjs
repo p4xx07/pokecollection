@@ -19,6 +19,8 @@ Reading
   sets [text]                 TCGdex sets: id, printed code, size, name
   lookup <set> <number>       one card on TCGdex, nothing is saved
   showcase [id ...]           the cards on the showcase page; with ids, replaces the list in that order
+  frames [file.json]          the frames on the showcase page, as JSON; with a file, replaces them
+                              [{"name", "style": single|trio|diamond|ball|shield|poster, "color": gold|silver|crimson|emerald|violet, "cards": [ids]}]
   wanted                      the wanted list
   sales                       the private sales history
 
@@ -201,6 +203,12 @@ switch (cmd) {
     const { data } = await api('GET', 'state');
     const ids = data.showcase || [];
     show(ids, () => { if (!ids.length) console.log('No cards picked: the page shows the 18 most valuable cards.'); ids.forEach((id, i) => { const c = data.cards.find((x) => x.id === id); console.log(`${String(i + 1).padStart(3)}  ${id.padEnd(22)} ${c ? c.name : '?'}`); }); });
+    break;
+  }
+  case 'frames': {
+    if (args[0]) { const r = await api('PUT', 'frames', { frames: JSON.parse(readFileSync(args[0], 'utf8')) }); show(r, () => console.log(`${r.frames.length} frames saved.`)); break; }
+    const { data } = await api('GET', 'state');
+    console.log(JSON.stringify(data.frames || [], null, 2));
     break;
   }
   case 'wanted': {

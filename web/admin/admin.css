@@ -90,3 +90,12 @@
 .shacts .icon { flex: 1; }
 .sh.dragging { opacity: .35; }
 .sh.over { border-color: var(--accent); background: var(--sunken); }
+.fr { margin-top: 14px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.fracts { display: flex; gap: 4px; align-self: flex-end; }
+.frslots { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.frslot { width: 132px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.frslot img, .frslot .thumb { width: 100%; height: auto; aspect-ratio: 245 / 337; border-radius: 6px; object-fit: cover; display: block; background: var(--sunken); }
+.frslot .thumb { outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
+.frslot b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frslot .field { min-height: 34px; font-size: 13px; padding: 0 8px; width: 100%; }
+.frslot .linkbtn { align-self: flex-start; font-size: 13px; }
