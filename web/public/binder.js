@@ -3,8 +3,8 @@
   'use strict';
 
   const I18N = {
-    it: { binder: 'Raccoglitore', frames: 'Cornici', title: 'La vetrina di {0}', titleAnon: 'La vetrina', eyebrow: 'Collezione Pokémon', back: 'Tutte le carte', prev: 'Pagina precedente', next: 'Pagina successiva', pages: 'Pagine {0} di {1}', page: 'Pagina {0} di {1}', close: 'Chiudi', holo: 'Holo', reverse: 'Reverse', empty: 'Ancora nessuna carta in vetrina.', loadError: 'Impossibile caricare la vetrina. Riprova tra poco.' },
-    en: { binder: 'Binder', frames: 'Frames', title: '{0}\'s showcase', titleAnon: 'Showcase', eyebrow: 'Pokémon collection', back: 'All cards', prev: 'Previous page', next: 'Next page', pages: 'Pages {0} of {1}', page: 'Page {0} of {1}', close: 'Close', holo: 'Holo', reverse: 'Reverse', empty: 'No cards in the showcase yet.', loadError: 'Could not load the showcase. Try again shortly.' },
+    it: { hostIt: 'Vuoi una pagina così per le tue carte?', hostLink: 'Pokécollection su GitHub', binder: 'Raccoglitore', frames: 'Cornici', title: 'La vetrina di {0}', titleAnon: 'La vetrina', eyebrow: 'Collezione Pokémon', back: 'Tutte le carte', prev: 'Pagina precedente', next: 'Pagina successiva', pages: 'Pagine {0} di {1}', page: 'Pagina {0} di {1}', close: 'Chiudi', holo: 'Holo', reverse: 'Reverse', empty: 'Ancora nessuna carta in vetrina.', loadError: 'Impossibile caricare la vetrina. Riprova tra poco.' },
+    en: { hostIt: 'Want a page like this for your cards?', hostLink: 'Pokécollection on GitHub', binder: 'Binder', frames: 'Frames', title: '{0}\'s showcase', titleAnon: 'Showcase', eyebrow: 'Pokémon collection', back: 'All cards', prev: 'Previous page', next: 'Next page', pages: 'Pages {0} of {1}', page: 'Page {0} of {1}', close: 'Close', holo: 'Holo', reverse: 'Reverse', empty: 'No cards in the showcase yet.', loadError: 'Could not load the showcase. Try again shortly.' },
   };
   const PER = 9; // pockets on a page
   // Where each card sits in a frame shape: centre x and y, width (all in % of the board), rotation.
@@ -202,6 +202,7 @@
     $('#title').textContent = title;
     $('#eyebrow').textContent = t('eyebrow');
     $('#back').textContent = t('back');
+    $('#hostIt').textContent = t('hostIt'); $('#hostLink').textContent = t('hostLink');
     $('#prev').setAttribute('aria-label', t('prev'));
     $('#next').setAttribute('aria-label', t('next'));
     $('#zoomClose').setAttribute('aria-label', t('close'));

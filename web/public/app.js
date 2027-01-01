@@ -7,7 +7,7 @@
       title: 'Le carte di {0}', titleAnon: 'Collezione Pokémon',
       summary: '{0} · {1} set', updated: 'aggiornata il {0}',
       card1: '1 carta', cardN: '{0} carte',
-      tabCards: 'Carte', tabWanted: 'Cerco', showcase: 'Vetrina',
+      tabCards: 'Carte', tabWanted: 'Cerco', showcase: 'Vetrina', hostIt: 'Vuoi una pagina così per le tue carte?', hostLink: 'Pokécollection su GitHub',
       search: 'Cerca per nome o numero', allSets: 'Tutti i set',
       sortSet: 'Ordina per set', sortNew: 'Aggiunte di recente', sortUp: 'Prezzo crescente', sortDown: 'Prezzo decrescente', sortName: 'Nome',
       normal: 'Normale', holo: 'Holo', reverse: 'Reverse',
@@ -31,7 +31,7 @@
       title: '{0}\'s cards', titleAnon: 'Pokémon collection',
       summary: '{0} · {1} sets', updated: 'updated {0}',
       card1: '1 card', cardN: '{0} cards',
-      tabCards: 'Cards', tabWanted: 'Wanted', showcase: 'Showcase',
+      tabCards: 'Cards', tabWanted: 'Wanted', showcase: 'Showcase', hostIt: 'Want a page like this for your cards?', hostLink: 'Pokécollection on GitHub',
       search: 'Search by name or number', allSets: 'All sets',
       sortSet: 'Sort by set', sortNew: 'Recently added', sortUp: 'Price, low to high', sortDown: 'Price, high to low', sortName: 'Name',
       normal: 'Normal', holo: 'Holo', reverse: 'Reverse',
@@ -424,6 +424,7 @@
     if (D.cards.some((c) => c.image)) { $('#showcase').textContent = t('showcase'); $('#showcase').hidden = false; }
     if (D.note) { $('#note').textContent = D.note; $('#note').hidden = false; }
 
+    $('#hostIt').textContent = t('hostIt'); $('#hostLink').textContent = t('hostLink');
     $('#q').placeholder = t('search');
     $('#q').setAttribute('aria-label', t('search'));
     const setList = [...sets.values()].sort((a, b) => a.setName.localeCompare(b.setName));

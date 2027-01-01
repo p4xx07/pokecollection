@@ -37,7 +37,7 @@ h1 { font-size: clamp(22px, 3.2vw, 34px); line-height: 1.1; letter-spacing: -.6p
 .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: clamp(6px, 1.6vw, 22px); padding: 14px clamp(8px, 2vw, 28px); }
 .binder {
   /* Two pages of 3 × 3 cards are about 1.49 times as wide as they are tall. */
-  --w: min(1320px, 100vw - 150px, (100dvh - 170px) * 1.46); --g: calc(var(--w) * .012);
+  --w: min(1320px, 100vw - 150px, (100dvh - 200px) * 1.46); --g: calc(var(--w) * .012);
   width: var(--w); flex: none; padding: calc(var(--w) * .016); border-radius: calc(var(--w) * .022);
   background: linear-gradient(135deg, #2a3170, #171b45 55%, #10132f);
   box-shadow: 0 40px 90px rgba(0, 0, 0, .6), 0 6px 18px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .16);
@@ -180,6 +180,10 @@ body.frames .stage, body.frames .foot { display: none; }
 .ptitle::before { content: ""; display: block; width: 6cqw; height: .7cqw; border-radius: 99px; background: var(--f2); margin-bottom: 2.2cqw; }
 .f-poster .slot .card { border-radius: 3% / 2.2%; }
 
+.made { margin: 0; padding: 0 16px 16px; text-align: center; font-size: 12.5px; color: rgba(238, 240, 255, .45); }
+.made a { color: rgba(238, 240, 255, .8); font-weight: 600; text-decoration: none; }
+.made a:hover { text-decoration: underline; }
+
 /* ── one card, up close ───────────────────── */
 .zoom {
   position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px;
@@ -211,7 +215,7 @@ body.frames .stage, body.frames .foot { display: none; }
 
 /* ── one page at a time on narrow screens ─── */
 @media (max-width: 820px) {
-  .binder { --w: min(100vw - 24px, (100dvh - 230px) * .74); --g: calc(var(--w) * .024); padding: calc(var(--w) * .028); border-radius: calc(var(--w) * .04); }
+  .binder { --w: min(100vw - 24px, (100dvh - 260px) * .74); --g: calc(var(--w) * .024); padding: calc(var(--w) * .028); border-radius: calc(var(--w) * .04); }
   .binder::before { inset: calc(var(--w) * .01); border-radius: calc(var(--w) * .032); }
   .book { grid-template-columns: 1fr; }
   .page.left { display: none; }
@@ -222,7 +226,8 @@ body.frames .stage, body.frames .foot { display: none; }
   .stage { flex-direction: column; padding-top: 18px; }
   .nav { position: fixed; bottom: 14px; z-index: 7; }
   #prev { left: 18px; } #next { right: 18px; }
-  .foot { padding-bottom: 28px; }
+  .foot { padding-bottom: 8px; }
+  .made { padding-bottom: 76px; }
   .top { align-items: flex-start; }
   .topacts { flex-direction: column-reverse; align-items: flex-end; }
 }
