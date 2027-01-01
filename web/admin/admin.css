@@ -75,3 +75,18 @@
 .sale .items { color: var(--dim); font-size: 13.5px; grid-column: 1 / -1; }
 .sale .when { color: var(--dim); font-size: 13px; }
 .sale .btns { grid-column: 1 / -1; display: flex; gap: 14px; }
+
+/* showcase */
+.hint { color: var(--dim); font-size: 14px; margin: -4px 0 14px; max-width: 70ch; }
+.hint code { font-size: 13px; background: var(--sunken); padding: 1px 6px; border-radius: 6px; }
+.icon.star { color: var(--dim); }
+.icon.star[aria-pressed="true"] { color: #e0a400; border-color: #e0a400; }
+.shhead { margin: 22px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); }
+.shgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)); gap: 12px; padding: 14px; width: fit-content; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.sh { display: flex; flex-direction: column; gap: 6px; min-width: 0; cursor: grab; border-radius: 10px; padding: 6px; border: 1.5px solid transparent; }
+.sh img, .sh .thumb { width: 100%; height: auto; aspect-ratio: 245 / 337; border-radius: 6px; object-fit: cover; display: block; background: var(--sunken); pointer-events: none; }
+.sh b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shacts { display: flex; gap: 4px; }
+.shacts .icon { flex: 1; }
+.sh.dragging { opacity: .35; }
+.sh.over { border-color: var(--accent); background: var(--sunken); }

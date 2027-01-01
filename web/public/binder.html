@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a0c18">
+<title>Vetrina</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="binder.css">
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <svg class="mark" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><path d="M3 50h30M67 50h30"/><circle cx="50" cy="50" r="17"/></svg>
+</div>
+
+<header class="top">
+  <div>
+    <p id="eyebrow" class="eyebrow">&nbsp;</p>
+    <h1 id="title">&nbsp;</h1>
+  </div>
+  <a id="back" class="back" href="./"></a>
+</header>
+
+<main class="stage">
+  <button id="prev" class="nav" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="binder" id="binder">
+    <div class="book" id="book">
+      <div class="page left" id="pl"></div>
+      <div class="page right" id="pr"></div>
+      <div class="leaf" id="leaf" hidden><div class="page face front" id="lf"></div><div class="page face rear" id="lb"></div></div>
+      <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <button id="next" class="nav" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</main>
+
+<footer class="foot"><span id="where"></span></footer>
+
+<div id="zoom" class="zoom" hidden>
+  <button id="zoomClose" class="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="big" id="big"></div>
+  <p class="cap" id="cap"></p>
+</div>
+
+<script src="binder.js"></script>
+</body>
+</html>

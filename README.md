@@ -42,6 +42,14 @@ Each set shows how much of it you own. **Mostra mancanti** fills in the cards yo
 
 There is also a **Cerco** (wanted) tab listing the cards you are looking for.
 
+### Showcase
+
+`/vetrina` (or `/showcase`) is a separate page that only shows off: your best cards in a binder, nine to a page, with pages that turn. It has its own address, so you can link it on its own. Click a card to hold it up to the light.
+
+![The showcase binder](docs/showcase.jpg)
+
+Pick the cards and their order in the admin **Showcase** tab, or with the star next to a card in the **Cards** tab. Until you pick some, the page shows your 18 most valuable cards.
+
 ## Deploy
 
 You need Docker. Save this as `compose.yaml`:
@@ -216,6 +224,7 @@ All routes are on the admin port and need `Authorization: Bearer <ADMIN_PASSWORD
 | `DELETE /api/admin/sales/{id}` | | Delete a sale. `?restore=1` puts the cards back. |
 | `POST /api/admin/wanted` | `{"set", "number", "note"}` | Add a wanted card. |
 | `DELETE /api/admin/wanted/{id}` | | Remove a wanted card. |
+| `PUT /api/admin/showcase` | `{"ids": [...]}` | Replace the showcase list, in binder order. |
 | `POST /api/admin/sync-prices` | | Refresh prices now. |
 
 The public port has one data route, `GET /api/collection`. It leaves out the raw market prices, the reserved quantities and the sales history.

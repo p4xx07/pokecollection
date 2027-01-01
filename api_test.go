@@ -65,7 +65,7 @@ func newHarness(t *testing.T, minPrice float64) *harness {
 	}
 	cfg := Config{Owner: "Ash", Lang: "it", Password: "secret", MinPrice: minPrice}
 	app := &App{cfg: cfg, store: store, tcg: NewTCG(fakeTCG(t).URL, "it", filepath.Join(dir, "cache"))}
-	var static fs.FS = fstest.MapFS{"index.html": {Data: []byte("hi")}}
+	var static fs.FS = fstest.MapFS{"index.html": {Data: []byte("hi")}, "binder.html": {Data: []byte("binder.js")}}
 	return &harness{t: t, app: app, public: app.publicHandler(static), admin: app.adminHandler(static, static)}
 }
 
@@ -339,5 +339,44 @@ func TestPublicSetList(t *testing.T) {
 	h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/sets/me06", nil))
 	if rec.Code != 404 {
 		t.Errorf("unowned set: status %d", rec.Code)
+	}
+}
+
+func TestShowcase(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"}, map[string]any{"set": "sv04", "number": "1"})
+	ids := h.cards()[1].ID
+	put := func(list ...string) int {
+		return h.call("PUT", "/api/admin/showcase", map[string]any{"ids": list}, nil)
+	}
+	if code := put("sv04-125_reverse", "nope"); code != 400 {
+		t.Errorf("unknown card: status %d", code)
+	}
+	if code := put(ids, "sv04-125_reverse", ids); code != 200 {
+		t.Fatalf("set showcase: status %d", code)
+	}
+	public := func() []string {
+		rec := httptest.NewRecorder()
+		h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/collection", nil))
+		var out struct {
+			Showcase []string `json:"showcase"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Showcase
+	}
+	if got := public(); len(got) != 2 || got[0] != ids || got[1] != "sv04-125_reverse" {
+		t.Errorf("showcase order: %v", got)
+	}
+	// Deleting a card takes it out of the showcase.
+	h.call("DELETE", "/api/admin/cards/sv04-125_reverse", nil, nil)
+	if got := public(); len(got) != 1 || got[0] != ids {
+		t.Errorf("after delete: %v", got)
+	}
+	rec := httptest.NewRecorder()
+	h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/vetrina", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "binder.js") {
+		t.Errorf("showcase page: status %d", rec.Code)
 	}
 }

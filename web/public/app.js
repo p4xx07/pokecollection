@@ -7,7 +7,7 @@
       title: 'Le carte di {0}', titleAnon: 'Collezione Pokémon',
       summary: '{0} · {1} set', updated: 'aggiornata il {0}',
       card1: '1 carta', cardN: '{0} carte',
-      tabCards: 'Carte', tabWanted: 'Cerco',
+      tabCards: 'Carte', tabWanted: 'Cerco', showcase: 'Vetrina',
       search: 'Cerca per nome o numero', allSets: 'Tutti i set',
       sortSet: 'Ordina per set', sortNew: 'Aggiunte di recente', sortUp: 'Prezzo crescente', sortDown: 'Prezzo decrescente', sortName: 'Nome',
       normal: 'Normale', holo: 'Holo', reverse: 'Reverse',
@@ -31,7 +31,7 @@
       title: '{0}\'s cards', titleAnon: 'Pokémon collection',
       summary: '{0} · {1} sets', updated: 'updated {0}',
       card1: '1 card', cardN: '{0} cards',
-      tabCards: 'Cards', tabWanted: 'Wanted',
+      tabCards: 'Cards', tabWanted: 'Wanted', showcase: 'Showcase',
       search: 'Search by name or number', allSets: 'All sets',
       sortSet: 'Sort by set', sortNew: 'Recently added', sortUp: 'Price, low to high', sortDown: 'Price, high to low', sortName: 'Name',
       normal: 'Normal', holo: 'Holo', reverse: 'Reverse',
@@ -421,6 +421,7 @@
     const when = D.updatedAt ? ' · ' + t('updated', new Date(D.updatedAt).toLocaleDateString(lang, { day: 'numeric', month: 'long' })) : '';
     $('#summary').textContent = D.cards.length ? t('summary', nCards(copies), sets.size) + when : '';
     if (D.vinted) { const a = $('#vinted'); a.href = D.vinted; a.textContent = t('vinted'); a.hidden = false; }
+    if (D.cards.some((c) => c.image)) { $('#showcase').textContent = t('showcase'); $('#showcase').hidden = false; }
     if (D.note) { $('#note').textContent = D.note; $('#note').hidden = false; }
 
     $('#q').placeholder = t('search');

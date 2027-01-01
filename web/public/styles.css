@@ -68,6 +68,9 @@ h1, h2, h3, p { margin: 0; }
 .btn:hover { filter: brightness(1.08); }
 .btn:disabled { opacity: .5; cursor: default; filter: none; }
 .btn.light { background: #fff; color: #14172b; }
+.btn.glass { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .22); color: #fff; backdrop-filter: blur(6px); }
+.btn.glass:hover { background: rgba(255, 255, 255, .2); filter: none; }
+.hero-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .btn.ghost { background: transparent; border-color: var(--line); color: var(--text); }
 .btn.ghost:hover { background: var(--sunken); filter: none; }
 .btn.danger { background: transparent; border-color: var(--line); color: var(--bad); }

@@ -87,9 +87,9 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   $('#logout').addEventListener('click', async () => { await api('POST', 'logout').catch(() => {}); showLogin(); });
 
   /* ── shell ───────────────────────────────── */
-  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', wanted: 'Wanted', sales: 'Sales' };
+  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', showcase: 'Showcase', wanted: 'Wanted', sales: 'Sales' };
   function renderTabs() {
-    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '' };
+    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '', showcase: shown().length || '' };
     $('#tabs').innerHTML = Object.entries(TABS).map(([id, label]) =>
       `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id}">${label}${counts[id] !== '' ? `<small>${counts[id]}</small>` : ''}</button>`).join('');
   }
@@ -146,7 +146,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
           <div class="cell"><small>Reserved</small>${stepper('reserved', c.reserved || 0, 0, c.qty)}</div>
           <div class="cell"><small>Price €</small><input class="field" data-f="price" inputmode="decimal" aria-label="Price in euro" title="Leave empty to follow the market price" placeholder="${lp == null || c.price != null ? (c.market != null ? c.market.toFixed(2) : 'none') : lp.toFixed(2)}" value="${c.price != null ? c.price.toFixed(2) : ''}"></div>
           <label class="check" title="Show the card but do not sell it"><input type="checkbox" data-f="keep"${c.keep ? ' checked' : ''}> Keep</label>
-          <div class="acts2"><button class="btn ghost small" data-act="req">${req.has(c.id) ? 'In request' : 'To request'}</button><button class="icon del" data-act="del" aria-label="Delete ${esc(c.name)}" title="Delete">×</button></div>
+          <div class="acts2"><button class="icon star" data-act="star" aria-pressed="${shown().includes(c.id)}" aria-label="Showcase ${esc(c.name)}" title="Show in the showcase">★</button><button class="btn ghost small" data-act="req">${req.has(c.id) ? 'In request' : 'To request'}</button><button class="icon del" data-act="del" aria-label="Delete ${esc(c.name)}" title="Delete">×</button></div>
         </div>`;
       }).join('')}</div>`;
     },
@@ -289,6 +289,36 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     },
   };
 
+  /* ── showcase ────────────────────────────── */
+  // The showcase page (/vetrina) shows these cards in a binder, nine to a page, in this order.
+  const shown = () => (S.data.showcase || []).filter((id) => card(id));
+  const saveShown = (ids, msg) => run(() => api('PUT', 'showcase', { ids }), msg);
+  const cardLabel = (c) => `${c.name} · ${c.setName} ${c.number} · ${VARIANTS[c.variant] || c.variant} (${c.id})`;
+  const showcaseView = {
+    html: () => `<section class="panel">
+        <h2>Showcase</h2>
+        <p class="hint">Cards for the binder page at <code>/vetrina</code> on your public site. Nine cards fill a page. Drag a card to move it.</p>
+        <form id="showForm" class="form">
+          <label class="grow">Card<input class="field" name="card" list="cardlist" placeholder="Type a name" autocomplete="off" required></label>
+          <button class="btn">Add to showcase</button>
+        </form>
+        <datalist id="cardlist"></datalist>
+      </section>
+      <div id="showBody"></div>`,
+    update() {
+      const ids = shown(), inside = new Set(ids);
+      $('#cardlist').innerHTML = S.data.cards.filter((c) => !inside.has(c.id)).map((c) => `<option value="${esc(cardLabel(c))}">`).join('');
+      if (!ids.length) { $('#showBody').innerHTML = '<div class="empty"><b>No cards picked</b>Until you add some, the page shows your 18 most valuable cards.</div>'; return; }
+      const pages = [];
+      for (let i = 0; i < ids.length; i += 9) pages.push(ids.slice(i, i + 9));
+      $('#showBody').innerHTML = pages.map((p, n) => `<h3 class="shhead">Page ${n + 1}</h3><div class="shgrid">${p.map((id, k) => {
+        const c = card(id), i = n * 9 + k;
+        return `<div class="sh" draggable="true" data-id="${esc(id)}">${thumb(c)}<b>${esc(c.name)}</b>
+          <div class="shacts"><button class="icon" data-act="shMove" data-d="-1" aria-label="Move ${esc(c.name)} earlier" title="Earlier"${i === 0 ? ' disabled' : ''}>‹</button><button class="icon" data-act="shMove" data-d="1" aria-label="Move ${esc(c.name)} later" title="Later"${i === ids.length - 1 ? ' disabled' : ''}>›</button><button class="icon del" data-act="shDrop" aria-label="Remove ${esc(c.name)} from the showcase" title="Remove">×</button></div></div>`;
+      }).join('')}</div>`).join('');
+    },
+  };
+
   /* ── sales ───────────────────────────────── */
   const salesView = {
     html: () => '<div id="salesBody"></div>',
@@ -307,7 +337,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     },
   };
 
-  const VIEWS = { cards: cardsView, request: requestView, import: importView, wanted: wantedView, sales: salesView };
+  const VIEWS = { cards: cardsView, request: requestView, import: importView, showcase: showcaseView, wanted: wantedView, sales: salesView };
 
   /* ── events ──────────────────────────────── */
   const main = $('#main');
@@ -324,6 +354,12 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
       }, (r) => `Added ${r.card.name}. You now own ${r.newQty}.`);
     } else if (f.id === 'wantForm') {
       run(async () => { const w = await api('POST', 'wanted', { set: setValue(f.set.value), number: f.number.value.trim(), note: f.note.value }); f.number.value = ''; f.note.value = ''; return w; }, (w) => `${w.name} is on your wanted list.`);
+    } else if (f.id === 'showForm') {
+      const m = f.card.value.match(/\(([^()]+)\)\s*$/);
+      const c = m && card(m[1]);
+      if (!c) return toast('Pick a card from the list.', true);
+      f.card.value = '';
+      saveShown([...shown().filter((id) => id !== c.id), c.id], `${c.name} is in the showcase.`);
     } else if (f.id === 'sellForm') {
       const total = parsePrice(f.total.value);
       if (total == null) return toast('Enter the amount paid.', true);
@@ -361,6 +397,15 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
         run(async () => { const r = await api('POST', 'import', { items: checked.items }); checked = null; $('#impText').value = ''; $('#impMsg').textContent = ''; return r; }, (r) => `Added ${r.ok} card entries.`);
         break;
       }
+      case 'star': { const ids = shown(); saveShown(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id], ids.includes(id) ? 'Removed from the showcase.' : 'Added to the showcase.'); break; }
+      case 'shDrop': saveShown(shown().filter((x) => x !== id), 'Removed from the showcase.'); break;
+      case 'shMove': {
+        const ids = shown(), i = ids.indexOf(id), j = i + parseInt(b.dataset.d, 10);
+        if (i < 0 || j < 0 || j >= ids.length) break;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        saveShown(ids);
+        break;
+      }
       case 'unwant': run(() => api('DELETE', 'wanted/' + encodeURIComponent(id)), 'Removed.'); break;
       case 'undoSale': if (confirm('Undo this sale and put its cards back in the collection?')) run(() => api('DELETE', 'sales/' + encodeURIComponent(id) + '?restore=1'), 'Sale undone.'); break;
       case 'dropSale': if (confirm('Delete this history entry? The cards stay sold.')) run(() => api('DELETE', 'sales/' + encodeURIComponent(id)), 'Entry deleted.'); break;
@@ -385,6 +430,27 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
         .catch((err) => { msg.textContent = err.message; })
         .finally(() => { btn.disabled = false; });
     }
+  });
+
+  // Drag a showcase card onto another to move it there.
+  let dragged = null;
+  main.addEventListener('dragstart', (e) => { const el = e.target.closest && e.target.closest('.sh'); if (el) { dragged = el.dataset.id; e.dataTransfer.effectAllowed = 'move'; el.classList.add('dragging'); } });
+  main.addEventListener('dragend', () => { dragged = null; main.querySelectorAll('.sh.dragging, .sh.over').forEach((el) => el.classList.remove('dragging', 'over')); });
+  main.addEventListener('dragover', (e) => {
+    const el = e.target.closest('.sh');
+    if (!dragged || !el) return;
+    e.preventDefault();
+    main.querySelectorAll('.sh.over').forEach((x) => x !== el && x.classList.remove('over'));
+    el.classList.toggle('over', el.dataset.id !== dragged);
+  });
+  main.addEventListener('drop', (e) => {
+    const el = e.target.closest('.sh');
+    if (!dragged || !el || el.dataset.id === dragged) return;
+    e.preventDefault();
+    const ids = shown(), from = ids.indexOf(dragged);
+    ids.splice(from, 1);
+    ids.splice(ids.indexOf(el.dataset.id) + (from <= ids.indexOf(el.dataset.id) ? 1 : 0), 0, dragged);
+    saveShown(ids);
   });
 
   main.addEventListener('change', (e) => {

@@ -67,6 +67,7 @@ type Data struct {
 	Cards          []Card   `json:"cards"`
 	Wanted         []Wanted `json:"wanted"`
 	Sales          []Sale   `json:"sales"`
+	Showcase       []string `json:"showcase,omitempty"` // card ids in binder order, for the showcase page
 	PricesSyncedAt string   `json:"pricesSyncedAt,omitempty"`
 	UpdatedAt      string   `json:"updatedAt,omitempty"`
 }
@@ -84,7 +85,13 @@ func (d *Data) removeCard(id string) {
 	for i := range d.Cards {
 		if d.Cards[i].ID == id {
 			d.Cards = append(d.Cards[:i], d.Cards[i+1:]...)
-			return
+			break
+		}
+	}
+	for i, x := range d.Showcase {
+		if x == id {
+			d.Showcase = append(d.Showcase[:i:i], d.Showcase[i+1:]...)
+			break
 		}
 	}
 }

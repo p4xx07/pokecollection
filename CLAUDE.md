@@ -6,7 +6,7 @@ Self-hosted page for one person's Pokémon card collection. Go server (standard 
 - `api.go` all routes, import validation, reserve/sell, price sync
 - `tcgdex.go` TCGdex client: sets, set lookup by id / printed code / name, cards, market price
 - `store.go` data model and the JSON file store
-- `web/public` the visitor site, `web/admin` the admin page
+- `web/public` the visitor site (`binder.*` is the showcase page at `/vetrina`), `web/admin` the admin page
 - `tools/pc.mjs` command-line client for the admin API
 
 Run `go test ./...` after changing Go code. Static files are embedded, so restart the server to see page changes.

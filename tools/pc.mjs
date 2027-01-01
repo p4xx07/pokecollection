@@ -18,6 +18,7 @@ Reading
   list [text]                 cards in the collection, optionally filtered
   sets [text]                 TCGdex sets: id, printed code, size, name
   lookup <set> <number>       one card on TCGdex, nothing is saved
+  showcase [id ...]           the cards on the showcase page; with ids, replaces the list in that order
   wanted                      the wanted list
   sales                       the private sales history
 
@@ -193,6 +194,13 @@ switch (cmd) {
       for (const s of data.sales) console.log(`${s.id}  ${s.date.slice(0, 10)}  ${eur(s.total).padStart(8)}  ${s.kind}${s.buyer ? ' · ' + s.buyer : ''} · ${s.items.map((i) => `${i.qty}x ${i.card.name}`).join(', ')}`);
       console.log(`${data.sales.length} sales, ${eur(data.sales.filter((s) => s.kind !== 'traded').reduce((a, s) => a + s.total, 0))} EUR earned.`);
     });
+    break;
+  }
+  case 'showcase': {
+    if (args.length) { show(await api('PUT', 'showcase', { ids: args[0] === 'clear' ? [] : args }), (r) => console.log(`${r.ids.length} cards in the showcase.`)); break; }
+    const { data } = await api('GET', 'state');
+    const ids = data.showcase || [];
+    show(ids, () => { if (!ids.length) console.log('No cards picked: the page shows the 18 most valuable cards.'); ids.forEach((id, i) => { const c = data.cards.find((x) => x.id === id); console.log(`${String(i + 1).padStart(3)}  ${id.padEnd(22)} ${c ? c.name : '?'}`); }); });
     break;
   }
   case 'wanted': {
