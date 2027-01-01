@@ -5,7 +5,7 @@
 // Connection: POKECOLLECTION_URL and POKECOLLECTION_PASSWORD, or a
 // .pokecollection.json file next to the repository root: {"url": "...", "password": "..."}
 
-import { readFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ Reading
   sets [text]                 TCGdex sets: id, printed code, size, name
   lookup <set> <number>       one card on TCGdex, nothing is saved
   showcase [id ...]           the cards on the showcase page; with ids, replaces the list in that order
-  frames [file.json]          the frames on the showcase page, as JSON; with a file, replaces them
+  boards [file.json]          the frames on the showcase page, as JSON; with a file, replaces them
                               [{"name", "style": single|trio|diamond|ball|shield|poster, "color": gold|silver|crimson|emerald|violet|azure|rose|night,
                                 "pattern": stars|sparkles|bolts|flames|drops|leaves|hearts|moons|rings, "cards": [ids]}]
   wanted                      the wanted list
@@ -31,7 +31,8 @@ Adding cards
   add <set> <number> [variant] [qty]
 
 Changing cards
-  set <id> key=value ...      keys: qty, reserved, price (number or "auto"), keep (true/false), variant, note
+  set <id> key=value ...      keys: qty, reserved, price (number or "auto"), keep (true/false), variant, note,
+                              condition (mt nm ex gd lp pl po), lang (it en fr de es pt ja ko zh)
   remove <id>
 
 Requests
@@ -43,6 +44,10 @@ Requests
 Wanted list
   want <set> <number> [note]
   unwant <tcgId>
+
+Marketplaces
+  export <cardtrader|cardmarket> [file.csv]
+                              the cards for sale right now as a CSV file to upload there
 
 Other
   sync-prices                 refresh market prices from TCGdex now
@@ -161,7 +166,7 @@ switch (cmd) {
       if (k === 'qty' || k === 'reserved') patch[k] = Number(v);
       else if (k === 'price') patch[k] = v === 'auto' || v === '' ? null : Number(v.replace(',', '.'));
       else if (k === 'keep') patch[k] = v === 'true';
-      else if (k === 'variant' || k === 'note') patch[k] = v;
+      else if (k === 'variant' || k === 'note' || k === 'condition' || k === 'lang') patch[k] = v;
       else fail(`Unknown key ${k}`);
     }
     const c = await api('PATCH', `cards/${encodeURIComponent(id)}`, patch);
@@ -206,7 +211,7 @@ switch (cmd) {
     show(ids, () => { if (!ids.length) console.log('No cards picked: the page shows the 18 most valuable cards.'); ids.forEach((id, i) => { const c = data.cards.find((x) => x.id === id); console.log(`${String(i + 1).padStart(3)}  ${id.padEnd(22)} ${c ? c.name : '?'}`); }); });
     break;
   }
-  case 'frames': {
+  case 'boards': {
     if (args[0]) { const r = await api('PUT', 'frames', { frames: JSON.parse(readFileSync(args[0], 'utf8')) }); show(r, () => console.log(`${r.frames.length} frames saved.`)); break; }
     const { data } = await api('GET', 'state');
     console.log(JSON.stringify(data.frames || [], null, 2));
@@ -227,6 +232,15 @@ switch (cmd) {
     if (!args[0]) fail('Usage: unwant <tcgId>');
     show(await api('DELETE', `wanted/${encodeURIComponent(args[0])}`), () => console.log('Removed from the wanted list.'));
     break;
+  case 'export': {
+    if (!['cardtrader', 'cardmarket'].includes(args[0])) fail('Usage: export <cardtrader|cardmarket> [file.csv]');
+    const { url, password } = config();
+    const res = await fetch(`${url}/api/admin/export?market=${args[0]}`, { headers: { Authorization: `Bearer ${password}` } }).catch((e) => fail(`Cannot reach ${url}: ${e.cause?.code || e.message}`));
+    const text = await res.text();
+    if (!res.ok) fail(`${res.status}: ${text.trim()}`);
+    if (args[1]) { writeFileSync(args[1], text); console.log(`${text.trim().split('\n').length - 1} cards written to ${args[1]}`); } else process.stdout.write(text);
+    break;
+  }
   case 'sync-prices': {
     const r = await api('POST', 'sync-prices');
     show(r, () => console.log(`${r.updated} prices changed.`));

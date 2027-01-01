@@ -420,3 +420,74 @@ func TestFrames(t *testing.T) {
 		t.Errorf("after delete: %+v", f)
 	}
 }
+
+func TestAdminRefusesOtherSites(t *testing.T) {
+	h := newHarness(t, 0)
+	try := func(header, value string) int {
+		req := httptest.NewRequest("POST", "/api/admin/sync-prices", nil)
+		req.Header.Set("Authorization", "Bearer secret")
+		req.Header.Set(header, value)
+		rec := httptest.NewRecorder()
+		h.admin.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if code := try("Origin", "http://evil.example"); code != 403 {
+		t.Errorf("foreign origin: got %d", code)
+	}
+	if code := try("Sec-Fetch-Site", "cross-site"); code != 403 {
+		t.Errorf("cross-site fetch: got %d", code)
+	}
+	if code := try("Origin", "http://example.com"); code != 200 {
+		t.Errorf("own origin: got %d", code)
+	}
+}
+
+func TestLockout(t *testing.T) {
+	h := newHarness(t, 0)
+	for i := 0; i < freeTries; i++ {
+		if code := h.do(h.admin, "GET", "/api/admin/state", "wrong", nil, nil); code != 401 {
+			t.Fatalf("try %d: got %d", i+1, code)
+		}
+	}
+	// Locked out now, even with the right password.
+	if code := h.call("GET", "/api/admin/state", nil, nil); code != 429 {
+		t.Errorf("after %d wrong passwords: got %d, want 429", freeTries, code)
+	}
+	// A request without a password is not a guess.
+	h2 := newHarness(t, 0)
+	for i := 0; i < freeTries+2; i++ {
+		h2.do(h2.admin, "GET", "/api/admin/state", "", nil, nil)
+	}
+	if code := h2.call("GET", "/api/admin/state", nil, nil); code != 200 {
+		t.Errorf("after requests without a password: got %d", code)
+	}
+}
+
+func TestExport(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse", "qty": 3},
+		map[string]any{"set": "sv04", "number": "001", "qty": 1})
+	h.call("PATCH", "/api/admin/cards/sv04-125_reverse", map[string]any{"reserved": 1, "condition": "ex", "lang": "en", "price": 2.5}, nil)
+	h.call("PATCH", "/api/admin/cards/sv04-001_normal", map[string]any{"keep": true}, nil)
+	if code := h.call("PATCH", "/api/admin/cards/sv04-001_normal", map[string]any{"condition": "shiny"}, nil); code != 400 {
+		t.Errorf("unknown condition: got %d", code)
+	}
+	get := func(market string) (int, string) {
+		req := httptest.NewRequest("GET", "/api/admin/export?market="+market, nil)
+		req.Header.Set("Authorization", "Bearer secret")
+		rec := httptest.NewRecorder()
+		h.admin.ServeHTTP(rec, req)
+		return rec.Code, rec.Body.String()
+	}
+	code, body := get("cardtrader")
+	want := "sv04,Paradosso Temporale,125,Steelix,2,en,Slightly Played,,true,2.50,\n"
+	if code != 200 || !strings.HasSuffix(body, want) || strings.Count(body, "\n") != 2 {
+		t.Errorf("cardtrader: %d %q", code, body)
+	}
+	if _, body := get("cardmarket"); !strings.HasSuffix(body, "Steelix,Paradosso Temporale,125,2,English,EX,,true,2.50,\n") {
+		t.Errorf("cardmarket: %q", body)
+	}
+	if code, _ := get("ebay"); code != 400 {
+		t.Errorf("unknown market: got %d", code)
+	}
+}

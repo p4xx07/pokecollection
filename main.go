@@ -110,11 +110,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	servers := []*http.Server{{Addr: cfg.PublicAddr, Handler: app.publicHandler(public), ReadHeaderTimeout: 10 * time.Second}}
+	// Timeouts keep slow or stalled connections from piling up. The admin one is long because a price sync answers when it is done.
+	servers := []*http.Server{{Addr: cfg.PublicAddr, Handler: app.publicHandler(public), ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout: 30 * time.Second, WriteTimeout: time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}}
 	if cfg.Password == "" {
 		log.Print("ADMIN_PASSWORD is not set: the admin page is disabled")
 	} else {
-		servers = append(servers, &http.Server{Addr: cfg.AdminAddr, Handler: app.adminHandler(admin, public), ReadHeaderTimeout: 10 * time.Second})
+		servers = append(servers, &http.Server{Addr: cfg.AdminAddr, Handler: app.adminHandler(admin, public), ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout: time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10})
 		log.Printf("admin on %s (keep this port off the internet)", cfg.AdminAddr)
 	}
 	log.Printf("public site on %s", cfg.PublicAddr)

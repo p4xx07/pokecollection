@@ -25,6 +25,7 @@ type App struct {
 	store   *Store
 	tcg     *TCG
 	syncing atomic.Bool
+	lim     limiter
 }
 
 func nowStamp() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -201,7 +202,11 @@ func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byt
 
 func (a *App) authed(r *http.Request) bool {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
-		return same(strings.TrimPrefix(h, "Bearer "), a.cfg.Password)
+		if same(strings.TrimPrefix(h, "Bearer "), a.cfg.Password) {
+			return true
+		}
+		a.lim.fail(clientIP(r))
+		return false
 	}
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		return same(c.Value, a.sessionToken())
@@ -213,6 +218,9 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	auth := func(h func(w http.ResponseWriter, r *http.Request) error) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if a.locked(w, r) {
+				return
+			}
 			if !a.authed(r) {
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not signed in"})
 				return
@@ -241,6 +249,7 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	mux.Handle("DELETE /api/admin/wanted/{id}", auth(a.deleteWanted))
 	mux.Handle("PUT /api/admin/showcase", auth(a.setShowcase))
 	mux.Handle("PUT /api/admin/frames", auth(a.setFrames))
+	mux.Handle("GET /api/admin/export", auth(a.export))
 	mux.Handle("POST /api/admin/sync-prices", auth(func(w http.ResponseWriter, r *http.Request) error {
 		n, err := a.SyncPrices(r.Context())
 		if err != nil {
@@ -251,10 +260,13 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	}))
 	mux.Handle("/pub/", http.StripPrefix("/pub/", http.FileServerFS(public)))
 	mux.Handle("/", http.FileServerFS(static))
-	return secure(csp, mux)
+	return secure(csp, sameOrigin(mux))
 }
 
 func (a *App) login(w http.ResponseWriter, r *http.Request) {
+	if a.locked(w, r) {
+		return
+	}
 	var in struct {
 		Password string `json:"password"`
 	}
@@ -263,10 +275,12 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !same(in.Password, a.cfg.Password) {
+		a.lim.fail(clientIP(r))
 		time.Sleep(700 * time.Millisecond) // slows down guessing
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "wrong password"})
 		return
 	}
+	a.lim.ok(clientIP(r))
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: a.sessionToken(), Path: "/", HttpOnly: true,
 		SameSite: http.SameSiteStrictMode, MaxAge: 60 * 60 * 24 * 90,
@@ -519,15 +533,27 @@ func (a *App) lookup(w http.ResponseWriter, r *http.Request) error {
 func (a *App) patchCard(w http.ResponseWriter, r *http.Request) error {
 	id := r.PathValue("id")
 	var in struct {
-		Qty      *int            `json:"qty"`
-		Reserved *int            `json:"reserved"`
-		Keep     *bool           `json:"keep"`
-		Note     *string         `json:"note"`
-		Variant  *string         `json:"variant"`
-		Price    json.RawMessage `json:"price"` // number sets it, null clears it
+		Qty       *int            `json:"qty"`
+		Reserved  *int            `json:"reserved"`
+		Keep      *bool           `json:"keep"`
+		Note      *string         `json:"note"`
+		Variant   *string         `json:"variant"`
+		Condition *string         `json:"condition"`
+		Lang      *string         `json:"lang"`
+		Price     json.RawMessage `json:"price"` // number sets it, null clears it
 	}
 	if err := readJSON(w, r, &in); err != nil {
 		return err
+	}
+	if in.Condition != nil {
+		if _, ok := conditionNames[*in.Condition]; !ok {
+			return badRequest("unknown condition %q (mt, nm, ex, gd, lp, pl, po)", *in.Condition)
+		}
+	}
+	if in.Lang != nil {
+		if _, ok := languageNames[*in.Lang]; !ok {
+			return badRequest("unknown language %q (it, en, fr, de, es, pt, ja, ko, zh)", *in.Lang)
+		}
 	}
 	var newVariant string
 	var market *float64
@@ -568,6 +594,12 @@ func (a *App) patchCard(w http.ResponseWriter, r *http.Request) error {
 		}
 		if in.Note != nil {
 			c.Note = strings.TrimSpace(*in.Note)
+		}
+		if in.Condition != nil {
+			c.Condition = *in.Condition
+		}
+		if in.Lang != nil {
+			c.Lang = *in.Lang
 		}
 		if len(in.Price) > 0 {
 			if string(in.Price) == "null" {

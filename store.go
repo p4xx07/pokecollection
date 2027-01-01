@@ -13,24 +13,26 @@ import (
 // Card is one owned card in one variant. The same printed card in two
 // variants (for example normal and reverse) is two entries.
 type Card struct {
-	ID       string   `json:"id"`    // tcgId + "_" + variant
-	TCGID    string   `json:"tcgId"` // TCGdex card id, e.g. "sv04-125"
-	Set      string   `json:"set"`
-	SetName  string   `json:"setName"`
-	SetTotal int      `json:"setTotal,omitempty"` // official card count, the "/182" printed on the card
-	SetDate  string   `json:"setDate,omitempty"`
-	Number   string   `json:"number"`
-	Name     string   `json:"name"`
-	Rarity   string   `json:"rarity,omitempty"`
-	Image    string   `json:"image,omitempty"` // base URL; append /low.webp or /high.webp
-	Variant  string   `json:"variant"`         // normal | holo | reverse
-	Qty      int      `json:"qty"`
-	Reserved int      `json:"reserved,omitempty"`
-	Keep     bool     `json:"keep,omitempty"`   // shown, but not for sale
-	Price    *float64 `json:"price,omitempty"`  // manual override
-	Market   *float64 `json:"market,omitempty"` // Cardmarket trend, synced from TCGdex
-	Note     string   `json:"note,omitempty"`   // public note
-	Added    string   `json:"added,omitempty"`
+	ID        string   `json:"id"`    // tcgId + "_" + variant
+	TCGID     string   `json:"tcgId"` // TCGdex card id, e.g. "sv04-125"
+	Set       string   `json:"set"`
+	SetName   string   `json:"setName"`
+	SetTotal  int      `json:"setTotal,omitempty"` // official card count, the "/182" printed on the card
+	SetDate   string   `json:"setDate,omitempty"`
+	Number    string   `json:"number"`
+	Name      string   `json:"name"`
+	Rarity    string   `json:"rarity,omitempty"`
+	Image     string   `json:"image,omitempty"` // base URL; append /low.webp or /high.webp
+	Variant   string   `json:"variant"`         // normal | holo | reverse
+	Qty       int      `json:"qty"`
+	Reserved  int      `json:"reserved,omitempty"`
+	Keep      bool     `json:"keep,omitempty"`      // shown, but not for sale
+	Price     *float64 `json:"price,omitempty"`     // manual override
+	Market    *float64 `json:"market,omitempty"`    // Cardmarket trend, synced from TCGdex
+	Note      string   `json:"note,omitempty"`      // public note
+	Condition string   `json:"condition,omitempty"` // mt nm ex gd lp pl po; empty means nm
+	Lang      string   `json:"lang,omitempty"`      // language of the printed card; empty means the site language
+	Added     string   `json:"added,omitempty"`
 }
 
 // Wanted is a card the owner is looking for.

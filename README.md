@@ -56,6 +56,12 @@ Create frames, give them a title and fill their slots in the admin **Showcase** 
 
 Pick the cards and their order in the admin **Showcase** tab, or with the star next to a card in the **Cards** tab. Until you pick some, the page shows your 18 most valuable cards.
 
+## Selling on CardTrader and Cardmarket
+
+The admin **Marketplaces** tab downloads a CSV file of everything that is for sale right now: cards not marked Keep, minus reserved copies, at the price the site shows. Set the condition and the language of each card there first (Near Mint and the site language unless you change them). From the command line: `node tools/pc.mjs export cardtrader stock.csv`.
+
+The file has one row per card with expansion, collector number, name, quantity, language, condition, foil / reverse and price. Upload it with the marketplace's own CSV import and match the columns there. The export has not been tried against either marketplace's import yet, so check the first upload before you confirm it.
+
 ## Deploy
 
 You need Docker. Save this as `compose.yaml`:
@@ -112,7 +118,13 @@ The [`compose.yaml`](compose.yaml) in this repository is the same stack, reading
 
 ### Keeping the admin private
 
-The public port serves no route that can change data. The admin port asks for the password, but treat that as a second lock: only forward or proxy port 8080. To bind the admin port to one LAN address, write the mapping as `"192.168.1.10:8081:8081"`.
+The public port serves no route that can change data. The admin port asks for the password, but treat that as a second lock: only forward or proxy port 8080. To make the admin port listen on one LAN address only, set `ADMIN_BIND=192.168.1.10` for the compose stack.
+
+The admin port also:
+
+- locks an address out after five wrong passwords, for a minute at first and up to an hour if the guessing goes on;
+- refuses requests that change data when the browser says they come from another site;
+- drops connections that stall.
 
 If you mount a host folder instead of the named volume, make it writable by user `1000`:
 
@@ -231,6 +243,7 @@ All routes are on the admin port and need `Authorization: Bearer <ADMIN_PASSWORD
 | `POST /api/admin/wanted` | `{"set", "number", "note"}` | Add a wanted card. |
 | `DELETE /api/admin/wanted/{id}` | | Remove a wanted card. |
 | `PUT /api/admin/showcase` | `{"ids": [...]}` | Replace the showcase list, in binder order. |
+| `GET /api/admin/export?market=cardtrader\|cardmarket` | | The cards for sale right now, as a CSV file. |
 | `PUT /api/admin/frames` | `{"frames": [{"name", "style", "color", "pattern", "cards": [...]}]}` | Replace the frames. An empty string in `cards` is an empty slot. |
 | `POST /api/admin/sync-prices` | | Refresh prices now. |
 

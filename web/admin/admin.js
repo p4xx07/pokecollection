@@ -87,9 +87,9 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   $('#logout').addEventListener('click', async () => { await api('POST', 'logout').catch(() => {}); showLogin(); });
 
   /* ── shell ───────────────────────────────── */
-  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', showcase: 'Showcase', wanted: 'Wanted', sales: 'Sales' };
+  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', markets: 'Marketplaces', showcase: 'Showcase', wanted: 'Wanted', sales: 'Sales' };
   function renderTabs() {
-    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '', showcase: shown().length || '' };
+    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '', markets: '', showcase: shown().length || '' };
     $('#tabs').innerHTML = Object.entries(TABS).map(([id, label]) =>
       `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id}">${label}${counts[id] !== '' ? `<small>${counts[id]}</small>` : ''}</button>`).join('');
   }
@@ -373,7 +373,42 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     },
   };
 
-  const VIEWS = { cards: cardsView, request: requestView, import: importView, showcase: showcaseView, wanted: wantedView, sales: salesView };
+  /* ── marketplaces ────────────────────────── */
+  const CONDS = { mt: 'Mint', nm: 'Near Mint', ex: 'Excellent', gd: 'Good', lp: 'Light Played', pl: 'Played', po: 'Poor' };
+  const LANGS = { it: 'Italian', en: 'English', fr: 'French', de: 'German', es: 'Spanish', pt: 'Portuguese', ja: 'Japanese', ko: 'Korean', zh: 'Chinese' };
+  const free = (c) => c.qty - (c.reserved || 0);
+  const marketsView = {
+    html: () => `<section class="panel">
+        <h2>Sell on CardTrader or Cardmarket</h2>
+        <p class="hint" id="mkInfo"></p>
+        <div class="form">
+          <a class="btn" href="api/admin/export?market=cardtrader" download>CardTrader CSV</a>
+          <a class="btn ghost" href="api/admin/export?market=cardmarket" download>Cardmarket CSV</a>
+        </div>
+      </section>
+      <div id="mkList"></div>`,
+    update() {
+      const open = S.data.cards.filter((c) => !c.keep && free(c) > 0);
+      const list = open.filter((c) => listPrice(c) != null)
+        .sort((a, b) => a.setName.localeCompare(b.setName) || a.number.localeCompare(b.number, undefined, { numeric: true }) || a.variant.localeCompare(b.variant));
+      const copies = list.reduce((n, c) => n + free(c), 0), total = list.reduce((n, c) => n + listPrice(c) * free(c), 0), unpriced = open.length - list.length;
+      $('#mkInfo').textContent = `The file lists what is for sale right now: ${copies} ${copies === 1 ? 'copy' : 'copies'} of ${list.length} ${list.length === 1 ? 'card' : 'cards'}, ${money(total)}. Cards marked Keep and reserved copies are left out.`
+        + (unpriced ? ` ${unpriced} without a price ${unpriced === 1 ? 'is' : 'are'} left out too.` : '') + ' Check condition and language below before you download.';
+      if (!list.length) { $('#mkList').innerHTML = '<div class="empty"><b>Nothing to list</b>Cards show up here when they are for sale and have a price.</div>'; return; }
+      const dl = LANGS[S.lang] ? S.lang : 'en';
+      $('#mkList').innerHTML = `<div class="rows"><div class="row mrow head"><span></span><span>Card</span><span>Copies</span><span>Price</span><span>Condition</span><span>Language</span><span></span></div>${list.map((c) => `<div class="row mrow" data-id="${esc(c.id)}">
+          ${thumb(c)}
+          <div class="txt"><b>${esc(c.name)}</b><span>${esc(c.setName)} ${esc(num(c))} · ${esc(VARIANTS[c.variant])}</span></div>
+          <div class="cell"><small>Copies</small>${free(c)}</div>
+          <div class="cell"><small>Price</small>${esc(money(listPrice(c)))}</div>
+          <div class="cell"><small>Condition</small><select class="field" data-f="condition" aria-label="Condition">${opts(CONDS, c.condition || 'nm')}</select></div>
+          <div class="cell"><small>Language</small><select class="field" data-f="lang" aria-label="Language">${opts(LANGS, c.lang || dl)}</select></div>
+          <a class="btn ghost small" target="_blank" rel="noopener noreferrer" href="https://www.cardmarket.com/it/Pokemon/Products/Search?searchString=${encodeURIComponent(c.name)}">Cardmarket</a>
+        </div>`).join('')}</div>`;
+    },
+  };
+
+  const VIEWS = { cards: cardsView, markets: marketsView, request: requestView, import: importView, showcase: showcaseView, wanted: wantedView, sales: salesView };
 
   /* ── events ──────────────────────────────── */
   const main = $('#main');
@@ -518,6 +553,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     const path = 'cards/' + encodeURIComponent(row.dataset.id);
     if (el.dataset.f === 'variant') run(() => api('PATCH', path, { variant: el.value }));
     else if (el.dataset.f === 'keep') run(() => api('PATCH', path, { keep: el.checked }));
+    else if (el.dataset.f === 'condition' || el.dataset.f === 'lang') run(() => api('PATCH', path, { [el.dataset.f]: el.value }), 'Saved.');
     else if (el.dataset.f === 'price') {
       const v = el.value.trim() === '' ? null : parsePrice(el.value);
       if (el.value.trim() !== '' && v == null) { toast('That is not a price.', true); return; }
