@@ -10,10 +10,10 @@
   // Where each card sits in a frame shape: centre x and y, width (all in % of the board), rotation.
   const SLOTS = {
     single: [[50, 50, 66, 0]],
-    trio: [[21, 54, 25, -6], [50, 47, 28, 0], [79, 54, 25, 6]],
+    trio: [[22, 53, 24, -5], [50, 48, 27, 0], [78, 53, 24, 5]],
     diamond: [[50, 26, 19, 0], [27, 50, 19, 0], [73, 50, 19, 0], [50, 74, 19, 0]],
     ball: [[30, 52, 25, -10], [50, 48, 27, 0], [70, 52, 25, 10]],
-    poster: [[17.5, 29.5, 21, 0], [39.5, 29.5, 21, 0], [17.5, 70.5, 21, 0], [39.5, 70.5, 21, 0]], // four cards edge to edge, title beside them
+    poster: [[18.5, 28.5, 20, 0], [39.5, 28.5, 20, 0], [18.5, 71.5, 20, 0], [39.5, 71.5, 20, 0]], // four cards edge to edge, title beside them
     shield: [[24, 25, 21, 0], [50, 25, 21, 0], [76, 25, 21, 0], [37, 60, 21, 0], [63, 60, 21, 0]],
   };
   const $ = (s) => document.querySelector(s);
@@ -34,10 +34,10 @@
           <img src="${esc(c.image)}/low.webp" srcset="${esc(c.image)}/low.webp 245w, ${esc(c.image)}/high.webp 600w" sizes="(max-width: 820px) 28vw, 170px" alt="" draggable="false"></button>`;
   function wallHTML() {
     return frames.map((f, n) => `<figure class="frame f-${esc(f.style)} c-${esc(f.color)}" style="--n:${n}">
-        <div class="board"><div class="rim"></div><div class="mat"></div>${SLOTS[f.style].map(([x, y, w, r], k) => {
+        <div class="board"><div class="rim"></div><div class="lip"></div><div class="mat"></div>${SLOTS[f.style].map(([x, y, w, r], k) => {
           const c = byId.get(f.cards[k]);
           return `<div class="slot${c ? '' : ' open'}" style="--x:${x}%;--y:${y}%;--sw:${w}%;--r:${r}deg">${c && c.image ? cardHTML(c, k) : ''}</div>`;
-        }).join('')}${f.style === 'poster' ? `<div class="bolt"></div><p class="ptitle">${esc(f.name || '')}</p>` : ''}</div>
+        }).join('')}${f.style === 'poster' && f.name ? `<p class="ptitle">${esc(f.name)}</p>` : ''}</div>
         <figcaption>${f.style === 'poster' ? '' : esc(f.name || '')}</figcaption>
       </figure>`).join('');
   }

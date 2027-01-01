@@ -48,7 +48,7 @@ There is also a **Cerco** (wanted) tab listing the cards you are looking for.
 
 ![The showcase binder](docs/showcase.jpg)
 
-The same page has a second view, **Cornici**: frames that hold a few cards each, in six shapes (single card, trio, diamond, ball, shield, and a poster with four cards edge to edge and a large title) and five colours. Link it directly as `/vetrina#cornici`.
+The same page has a second view, **Cornici**: frames that hold a few cards each, in six shapes (single card, trio, diamond, ball, shield, and a poster with four cards edge to edge beside its title) and five colours. Link it directly as `/vetrina#cornici`.
 
 ![Frames](docs/frames.jpg)
 
