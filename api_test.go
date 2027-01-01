@@ -28,6 +28,7 @@ func fakeTCG(t *testing.T) *httptest.Server {
 		"/it/cards/sv04-125": `{"id":"sv04-125","localId":"125","name":"Steelix","rarity":"Rara",
 			"image":"https://assets.tcgdex.net/it/sv/sv04/125",
 			"set":{"id":"sv04","name":"Paradosso Temporale","cardCount":{"official":182,"total":266}},
+			"category":"Pokémon","types":["Metallo"],"stage":"Livello 1",
 			"variants":{"firstEdition":false,"holo":true,"normal":false,"reverse":true},
 			"pricing":{"cardmarket":{"unit":"EUR","trend":0.1,"avg30":0.11,"trend-holo":0.19,"avg-holo":null},"tcgplayer":null}}`,
 		"/it/cards/sv04-001": `{"id":"sv04-001","localId":"001","name":"Surskit","rarity":"Comune",
@@ -489,5 +490,35 @@ func TestExport(t *testing.T) {
 	}
 	if code, _ := get("ebay"); code != 400 {
 		t.Errorf("unknown market: got %d", code)
+	}
+}
+
+func TestClassify(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"})
+	if c := h.cards()[0]; c.Category != "pokemon" || len(c.Types) != 1 || c.Types[0] != "metal" {
+		t.Errorf("imported card: category %q types %v", c.Category, c.Types)
+	}
+	for _, tc := range []struct {
+		card           tcgCard
+		category, kind string
+	}{
+		{tcgCard{Category: "Allenatore", TrainerType: "Strumento"}, "trainer", "item"},
+		{tcgCard{Category: "Allenatore", TrainerType: "Oggetto"}, "trainer", "tool"},
+		{tcgCard{Category: "Trainer", TrainerType: "Supporter"}, "trainer", "supporter"},
+		{tcgCard{Category: "Energia", Name: "Energia base Erba"}, "energy", "basic"},
+		{tcgCard{Category: "Energia", Name: "Energia Lightning Voltaica"}, "energy", "special"},
+	} {
+		if cat, _, kind := tc.card.classify(); cat != tc.category || kind != tc.kind {
+			t.Errorf("%+v: got %q %q", tc.card, cat, kind)
+		}
+	}
+	// A card saved before the filters existed is filled in by the price sync.
+	_ = h.app.store.Update(func(d *Data) error { d.Cards[0].Category, d.Cards[0].Types = "", nil; return nil })
+	if _, err := h.app.SyncPrices(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if c := h.cards()[0]; c.Category != "pokemon" {
+		t.Errorf("after sync: category %q", c.Category)
 	}
 }

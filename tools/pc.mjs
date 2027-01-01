@@ -18,6 +18,7 @@ Reading
   list [text]                 cards in the collection, optionally filtered
   sets [text]                 TCGdex sets: id, printed code, size, name
   lookup <set> <number>       one card on TCGdex, nothing is saved
+  set-cards <setId> [text]    every card of a set with its number, to find a card by name
   showcase [id ...]           the cards on the showcase page; with ids, replaces the list in that order
   boards [file.json]          the frames on the showcase page, as JSON; with a file, replaces them
                               [{"name", "style": single|trio|diamond|ball|shield|poster, "color": gold|silver|crimson|emerald|violet|azure|rose|night,
@@ -132,6 +133,13 @@ switch (cmd) {
   case 'sets': {
     const sets = await api('GET', `sets?full=1&q=${encodeURIComponent(args[0] || '')}`);
     show(sets, () => sets.forEach((s) => console.log(`${s.id.padEnd(12)} ${(s.abbr || '').padEnd(6)} ${String(s.official).padStart(4)}  ${s.name}`)));
+    break;
+  }
+  case 'set-cards': {
+    if (!args[0]) fail('Usage: set-cards <setId> [text]');
+    const q = (args[1] || '').toLowerCase();
+    const cards = (await api('GET', `sets/${encodeURIComponent(args[0])}`)).filter((c) => !q || c.name.toLowerCase().includes(q));
+    show(cards, () => cards.forEach((c) => console.log(`${c.number.padEnd(6)} ${c.name}`)));
     break;
   }
   case 'lookup': {

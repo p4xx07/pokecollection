@@ -6,3 +6,6 @@
 *.xlsx
 /pokecollection
 .DS_Store
+/pwd
+*.mp4
+*.mov

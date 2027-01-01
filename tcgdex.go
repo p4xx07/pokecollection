@@ -44,12 +44,17 @@ type setDetail struct {
 }
 
 type tcgCard struct {
-	ID      string `json:"id"`
-	LocalID string `json:"localId"`
-	Name    string `json:"name"`
-	Rarity  string `json:"rarity"`
-	Image   string `json:"image"`
-	Set     struct {
+	ID          string   `json:"id"`
+	LocalID     string   `json:"localId"`
+	Name        string   `json:"name"`
+	Rarity      string   `json:"rarity"`
+	Image       string   `json:"image"`
+	Category    string   `json:"category"`
+	Types       []string `json:"types"`
+	Stage       string   `json:"stage"`
+	TrainerType string   `json:"trainerType"`
+	EnergyType  string   `json:"energyType"`
+	Set         struct {
 		ID        string `json:"id"`
 		Name      string `json:"name"`
 		CardCount struct {
@@ -441,4 +446,53 @@ func (t *TCG) CardByID(ctx context.Context, id string) (*tcgCard, error) {
 	c.Name = strings.TrimSpace(c.Name)
 	c.Set.Name = strings.TrimSpace(c.Set.Name)
 	return &c, nil
+}
+
+// TCGdex writes category, type and trainer type in the site language. These
+// tables bring the common languages back to one set of keys for the filters.
+var typeKeys = map[string]string{
+	"grass": "grass", "erba": "grass", "plante": "grass", "pflanze": "grass", "planta": "grass",
+	"fire": "fire", "fuoco": "fire", "feu": "fire", "feuer": "fire", "fuego": "fire", "fogo": "fire",
+	"water": "water", "acqua": "water", "eau": "water", "wasser": "water", "agua": "water", "água": "water",
+	"lightning": "lightning", "lampo": "lightning", "électrique": "lightning", "elektro": "lightning", "rayo": "lightning", "elétrico": "lightning", "raios": "lightning",
+	"psychic": "psychic", "psico": "psychic", "psy": "psychic", "psycho": "psychic", "psíquico": "psychic",
+	"fighting": "fighting", "lotta": "fighting", "combat": "fighting", "kampf": "fighting", "lucha": "fighting", "luta": "fighting",
+	"darkness": "darkness", "oscurità": "darkness", "obscurité": "darkness", "finsternis": "darkness", "oscura": "darkness", "escuridão": "darkness",
+	"metal": "metal", "metallo": "metal", "métal": "metal", "metall": "metal", "metálica": "metal",
+	"dragon": "dragon", "drago": "dragon", "drache": "dragon", "dragón": "dragon", "dragão": "dragon",
+	"colorless": "colorless", "incolore": "colorless", "farblos": "colorless", "incolora": "colorless", "incolor": "colorless",
+	"fairy": "fairy", "folletto": "fairy", "fée": "fairy", "fee": "fairy", "hada": "fairy", "fada": "fairy",
+}
+
+// Italian calls an Item "Strumento" and a Pokémon Tool "Oggetto".
+var kindKeys = map[string]string{
+	"item": "item", "strumento": "item", "objet": "item", "objeto": "item",
+	"tool": "tool", "oggetto": "tool", "outil": "tool", "ausrüstung": "tool", "herramienta": "tool", "ferramenta": "tool",
+	"supporter": "supporter", "aiuto": "supporter", "unterstützer": "supporter", "partidario": "supporter", "apoiador": "supporter",
+	"stadium": "stadium", "stadio": "stadium", "stade": "stadium", "stadion": "stadium", "estadio": "stadium", "estádio": "stadium",
+}
+
+// classify returns the card's category, energy types and kind as filter keys.
+func (c *tcgCard) classify() (category string, types []string, kind string) {
+	low := strings.ToLower(c.Category)
+	switch {
+	case strings.HasPrefix(low, "pok"):
+		category = "pokemon"
+		for _, t := range c.Types {
+			if k := typeKeys[strings.ToLower(t)]; k != "" {
+				types = append(types, k)
+			}
+		}
+	case strings.HasPrefix(low, "energ"), strings.HasPrefix(low, "éner"):
+		category = "energy"
+		// TCGdex's own energy type is unreliable, so go by the name.
+		kind = "special"
+		if n := strings.ToLower(c.Name); strings.Contains(n, " base") || strings.HasPrefix(n, "basic ") || strings.Contains(n, "basis-") || strings.Contains(n, "básica") {
+			kind = "basic"
+		}
+	case low != "":
+		category = "trainer"
+		kind = kindKeys[strings.ToLower(c.TrainerType)]
+	}
+	return
 }

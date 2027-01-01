@@ -353,3 +353,24 @@ main { padding-bottom: 56px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .ball, .fancard { --mx: 0; --my: 0; --sy: 0; }
 }
+
+/* ── filters ──────────────────────────────── */
+.filters { display: grid; gap: 8px; padding-top: 2px; padding-bottom: 12px; }
+.filters[hidden] { display: none; }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; align-items: center; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px; font: inherit; font-size: 13.5px; font-weight: 600;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line); cursor: pointer; transition: background .15s, border-color .15s, color .15s;
+}
+.chip:hover { border-color: var(--accent); }
+.chip small { font-weight: 500; color: var(--dim); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip[aria-pressed="true"] small { color: rgba(255, 255, 255, .8); }
+.chip.clear { border-style: dashed; color: var(--dim); }
+.chips .sep { flex: none; width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.chip.type { padding-left: 6px; }
+.ty { width: 20px; height: 20px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -2px 3px rgba(0, 0, 0, .22), inset 0 2px 2px rgba(255, 255, 255, .35); }
+.chip[aria-pressed="true"] .ty { box-shadow: 0 0 0 2px #fff; }
+.ty-grass { --c: #5aa845; } .ty-fire { --c: #e2542f; } .ty-water { --c: #3d94d9; } .ty-lightning { --c: #f2c21d; } .ty-psychic { --c: #a45bc0; } .ty-fighting { --c: #c9772e; }
+.ty-darkness { --c: #3d4a57; } .ty-metal { --c: #8e9aa6; } .ty-dragon { --c: #b59a2a; } .ty-colorless { --c: #cfc9bb; } .ty-fairy { --c: #e36aa9; }

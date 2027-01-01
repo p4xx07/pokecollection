@@ -9,6 +9,10 @@
       card1: '1 carta', cardN: '{0} carte',
       tabCards: 'Carte', tabWanted: 'Cerco', showcase: 'Vetrina', hostIt: 'Vuoi una pagina così per le tue carte? Pokécollection è self-hostabile:', hostLink: 'installalo da GitHub',
       search: 'Cerca per nome o numero', allSets: 'Tutti i set',
+      fAll: 'Tutte', fReset: 'Azzera', f_pokemon: 'Pokémon', f_trainer: 'Allenatore', f_energy: 'Energia',
+      f_item: 'Strumenti', f_tool: 'Oggetti Pokémon', f_supporter: 'Aiuti', f_stadium: 'Stadi', f_basic: 'Base', f_special: 'Speciali',
+      f_grass: 'Erba', f_fire: 'Fuoco', f_water: 'Acqua', f_lightning: 'Lampo', f_psychic: 'Psico', f_fighting: 'Lotta', f_darkness: 'Oscurità', f_metal: 'Metallo', f_dragon: 'Drago', f_colorless: 'Incolore', f_fairy: 'Folletto',
+      f_holo: 'Holo', f_reverse: 'Reverse', f_ex: 'ex',
       sortSet: 'Ordina per set', sortNew: 'Aggiunte di recente', sortUp: 'Prezzo crescente', sortDown: 'Prezzo decrescente', sortName: 'Nome',
       normal: 'Normale', holo: 'Holo', reverse: 'Reverse',
       reserved: 'Riservata', keep: 'Non in vendita', ask: 'Prezzo da concordare',
@@ -33,6 +37,10 @@
       card1: '1 card', cardN: '{0} cards',
       tabCards: 'Cards', tabWanted: 'Wanted', showcase: 'Showcase', hostIt: 'Want a page like this for your cards? Pokécollection is self-hostable:', hostLink: 'get it on GitHub',
       search: 'Search by name or number', allSets: 'All sets',
+      fAll: 'All', fReset: 'Reset', f_pokemon: 'Pokémon', f_trainer: 'Trainer', f_energy: 'Energy',
+      f_item: 'Items', f_tool: 'Pokémon Tools', f_supporter: 'Supporters', f_stadium: 'Stadiums', f_basic: 'Basic', f_special: 'Special',
+      f_grass: 'Grass', f_fire: 'Fire', f_water: 'Water', f_lightning: 'Lightning', f_psychic: 'Psychic', f_fighting: 'Fighting', f_darkness: 'Darkness', f_metal: 'Metal', f_dragon: 'Dragon', f_colorless: 'Colorless', f_fairy: 'Fairy',
+      f_holo: 'Holo', f_reverse: 'Reverse', f_ex: 'ex',
       sortSet: 'Sort by set', sortNew: 'Recently added', sortUp: 'Price, low to high', sortDown: 'Price, high to low', sortName: 'Name',
       normal: 'Normal', holo: 'Holo', reverse: 'Reverse',
       reserved: 'Reserved', keep: 'Not for sale', ask: 'Price on request',
@@ -65,7 +73,7 @@
   let D = { cards: [], wanted: [] };
   const byId = new Map();
   const cart = new Map(); // card id -> quantity
-  const ui = { tab: 'cards', q: '', set: '', sort: 'set', missing: new Set() };
+  const ui = { tab: 'cards', q: '', set: '', sort: 'set', missing: new Set(), cat: '', kind: '', types: new Set(), tags: new Set() };
   const setLists = new Map(); // set id -> every card of the set, loaded when its missing cards are asked for
   const CART_KEY = 'pokecollection.request';
 
@@ -153,9 +161,50 @@
   const cmpNum = (a, b) => { const x = numKey(a), y = numKey(b); return x[0] - y[0] || x[1] - y[1] || String(x[2]).localeCompare(y[2]) || a.variant.localeCompare(b.variant); };
   const byPrice = (dir) => (a, b) => (a.price == null) - (b.price == null) || dir * ((a.price || 0) - (b.price || 0)) || a.name.localeCompare(b.name);
 
+  /* Filters: category first, then what fits it (energy types for Pokémon, kinds for trainers and energies). */
+  const CATS = ['pokemon', 'trainer', 'energy'], TYPES = ['grass', 'fire', 'water', 'lightning', 'psychic', 'fighting', 'darkness', 'metal', 'dragon', 'colorless', 'fairy'];
+  const KINDS = { trainer: ['item', 'tool', 'supporter', 'stadium'], energy: ['basic', 'special'] };
+  const isEx = (c) => /[- ]ex$/i.test(c.name);
+  const TAGS = { holo: (c) => c.variant === 'holo', reverse: (c) => c.variant === 'reverse', ex: isEx };
+  const filtered = () => ui.cat || ui.kind || ui.types.size || ui.tags.size;
+  function matches(c, skip) {
+    if (skip !== 'cat' && ui.cat && c.category !== ui.cat) return false;
+    if (skip !== 'kind' && ui.kind && c.kind !== ui.kind) return false;
+    if (skip !== 'types' && ui.types.size && !(c.types || []).some((x) => ui.types.has(x))) return false;
+    if (skip !== 'tags') for (const g of ui.tags) if (!TAGS[g](c)) return false;
+    return true;
+  }
   function visibleCards() {
     const q = fold(ui.q).trim();
-    return D.cards.filter((c) => (!ui.set || c.set === ui.set) && (!q || fold(c.name).includes(q) || fold(c.number) === q.replace(/^#/, '') || fold(c.setName).includes(q)));
+    return D.cards.filter((c) => (!ui.set || c.set === ui.set) && matches(c) && (!q || fold(c.name).includes(q) || fold(c.number) === q.replace(/^#/, '') || fold(c.setName).includes(q)));
+  }
+  function renderFilters() {
+    const box = $('#filters'), pool = D.cards.filter((c) => !ui.set || c.set === ui.set);
+    if (!D.cards.some((c) => c.category)) { box.hidden = true; return; } // nothing classified yet
+    box.hidden = false;
+    const chip = (group, value, label, n, extra = '') => `<button class="chip${extra}" data-f="${group}" data-v="${value}" aria-pressed="${group === 'types' ? ui.types.has(value) : group === 'tags' ? ui.tags.has(value) : ui[group] === value}">${group === 'types' ? `<i class="ty ty-${value}"></i>` : ''}${esc(label)}${n == null ? '' : `<small>${n}</small>`}</button>`;
+    const count = (skip, fn) => pool.filter((c) => matches(c, skip) && fn(c)).length;
+    let rows = `<div class="chips">${chip('cat', '', t('fAll'), pool.length)}${CATS.filter((k) => pool.some((c) => c.category === k)).map((k) => chip('cat', k, t('f_' + k), pool.filter((c) => c.category === k && [...ui.tags].every((g) => TAGS[g](c))).length)).join('')}
+      <span class="sep"></span>${Object.keys(TAGS).filter((g) => pool.some(TAGS[g])).map((g) => chip('tags', g, t('f_' + g))).join('')}
+      ${filtered() ? `<button class="chip clear" data-f="reset">${esc(t('fReset'))}</button>` : ''}</div>`;
+    if (ui.cat === 'pokemon' || !ui.cat) {
+      const have = TYPES.filter((k) => pool.some((c) => (c.types || []).includes(k)));
+      if (have.length > 1) rows += `<div class="chips">${have.map((k) => chip('types', k, t('f_' + k), null, ' type')).join('')}</div>`;
+    }
+    if (KINDS[ui.cat]) {
+      const have = KINDS[ui.cat].filter((k) => pool.some((c) => c.category === ui.cat && c.kind === k));
+      if (have.length > 1) rows += `<div class="chips">${have.map((k) => chip('kind', k, t('f_' + k), count('kind', (c) => c.kind === k))).join('')}</div>`;
+    }
+    box.innerHTML = rows;
+  }
+  function setFilter(b) {
+    const f = b.dataset.f, v = b.dataset.v;
+    if (f === 'reset') { ui.cat = ui.kind = ''; ui.types.clear(); ui.tags.clear(); }
+    else if (f === 'cat') { ui.cat = v; ui.kind = ''; if (v && v !== 'pokemon') ui.types.clear(); }
+    else if (f === 'kind') ui.kind = ui.kind === v ? '' : v;
+    else if (f === 'types') { ui.types.has(v) ? ui.types.delete(v) : ui.types.add(v); if (ui.types.size && ui.cat !== 'pokemon') { ui.cat = 'pokemon'; ui.kind = ''; } }
+    else if (f === 'tags') ui.tags.has(v) ? ui.tags.delete(v) : ui.tags.add(v);
+    refresh(true);
   }
   function renderCards() {
     const list = visibleCards();
@@ -262,6 +311,7 @@
     $('#main').classList.toggle('fresh', !!animate);
     renderTabs();
     $('#bar').hidden = ui.tab !== 'cards' || !D.cards.length;
+    if (!$('#bar').hidden) renderFilters();
     $('#main').innerHTML = ui.tab === 'cards' ? renderCards() : renderWanted();
     renderCartbar();
     renderDrawer();
@@ -397,6 +447,7 @@
     $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { ui.tab = b.dataset.tab; refresh(true); } });
     $('#q').addEventListener('input', (e) => { ui.q = e.target.value; refresh(true); });
     $('#set').addEventListener('change', (e) => { ui.set = e.target.value; refresh(true); });
+    $('#filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) setFilter(b); });
     $('#sort').addEventListener('change', (e) => { ui.sort = e.target.value; refresh(true); });
     // A missing image falls back to the name placeholder underneath it.
     document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);

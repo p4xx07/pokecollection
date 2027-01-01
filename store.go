@@ -22,8 +22,11 @@ type Card struct {
 	Number    string   `json:"number"`
 	Name      string   `json:"name"`
 	Rarity    string   `json:"rarity,omitempty"`
-	Image     string   `json:"image,omitempty"` // base URL; append /low.webp or /high.webp
-	Variant   string   `json:"variant"`         // normal | holo | reverse
+	Category  string   `json:"category,omitempty"` // pokemon | trainer | energy
+	Types     []string `json:"types,omitempty"`    // energy types of a Pokémon: grass, fire, water ...
+	Kind      string   `json:"kind,omitempty"`     // trainer: item | tool | supporter | stadium; energy: basic | special
+	Image     string   `json:"image,omitempty"`    // base URL; append /low.webp or /high.webp
+	Variant   string   `json:"variant"`            // normal | holo | reverse
 	Qty       int      `json:"qty"`
 	Reserved  int      `json:"reserved,omitempty"`
 	Keep      bool     `json:"keep,omitempty"`      // shown, but not for sale

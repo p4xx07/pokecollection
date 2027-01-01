@@ -56,6 +56,10 @@ Create frames, give them a title and fill their slots in the admin **Showcase** 
 
 Pick the cards and their order in the admin **Showcase** tab, or with the star next to a card in the **Cards** tab. Until you pick some, the page shows your 18 most valuable cards.
 
+## Filters
+
+Visitors can narrow the collection with chips under the search field: Pokémon, Trainer or Energy; the energy type of a Pokémon; Items, Pokémon Tools, Supporters and Stadiums; holo, reverse and ex. Only the chips that match something in the collection are shown. The category and type of a card come from TCGdex when it is imported; cards saved by an older version get them at the next price sync.
+
 ## Selling on CardTrader and Cardmarket
 
 The admin **Marketplaces** tab downloads a CSV file of everything that is for sale right now: cards not marked Keep, minus reserved copies, at the price the site shows. Set the condition and the language of each card there first (Near Mint and the site language unless you change them). From the command line: `node tools/pc.mjs export cardtrader stock.csv`.

@@ -93,6 +93,9 @@ type publicCard struct {
 	Number   string   `json:"number"`
 	Name     string   `json:"name"`
 	Rarity   string   `json:"rarity,omitempty"`
+	Category string   `json:"category,omitempty"`
+	Types    []string `json:"types,omitempty"`
+	Kind     string   `json:"kind,omitempty"`
 	Image    string   `json:"image,omitempty"`
 	Variant  string   `json:"variant"`
 	Qty      int      `json:"qty"` // copies a visitor can still ask for
@@ -124,6 +127,7 @@ func (a *App) publicHandler(static fs.FS) http.Handler {
 				out.Cards = append(out.Cards, publicCard{
 					ID: c.ID, Set: c.Set, SetName: c.SetName, SetTotal: c.SetTotal, SetDate: c.SetDate,
 					Number: c.Number, Name: c.Name, Rarity: c.Rarity, Image: c.Image, Variant: c.Variant,
+					Category: c.Category, Types: c.Types, Kind: c.Kind,
 					Qty: max(0, c.Qty-c.Reserved), Reserved: c.Reserved > 0, Keep: c.Keep,
 					Price: effPrice(c, a.cfg.MinPrice), Note: c.Note,
 				})
@@ -238,6 +242,22 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	mux.Handle("GET /api/admin/state", auth(a.state))
 	mux.Handle("GET /api/admin/sets", auth(a.sets))
 	mux.Handle("GET /api/admin/lookup", auth(a.lookup))
+	mux.Handle("GET /api/admin/sets/{id}", auth(func(w http.ResponseWriter, r *http.Request) error {
+		set, err := a.tcg.SetDetail(r.Context(), r.PathValue("id"))
+		if err != nil {
+			return err
+		}
+		type brief struct {
+			Number string `json:"number"`
+			Name   string `json:"name"`
+		}
+		out := []brief{}
+		for _, c := range set.Cards {
+			out = append(out, brief{c.LocalID, c.Name})
+		}
+		writeJSON(w, http.StatusOK, out)
+		return nil
+	}))
 	mux.Handle("POST /api/admin/import", auth(a.importCards))
 	mux.Handle("PATCH /api/admin/cards/{id}", auth(a.patchCard))
 	mux.Handle("DELETE /api/admin/cards/{id}", auth(a.deleteCard))
@@ -441,6 +461,7 @@ func (a *App) resolve(ctx context.Context, it importItem) (res importResult) {
 		Variant: variant, Qty: qty, Keep: it.Keep, Price: it.Price, Market: tc.market(variant),
 		Note: strings.TrimSpace(it.Note), Added: nowStamp(),
 	}
+	res.Card.Category, res.Card.Types, res.Card.Kind = tc.classify()
 	return
 }
 
@@ -1013,6 +1034,9 @@ func (a *App) SyncPrices(ctx context.Context) (int, error) {
 			}
 			if c.Image == "" && tc.Image != "" {
 				c.Image = tc.Image
+			}
+			if c.Category == "" { // cards saved before the filters existed
+				c.Category, c.Types, c.Kind = tc.classify()
 			}
 		}
 		d.PricesSyncedAt = nowStamp()
