@@ -294,10 +294,10 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   const shown = () => (S.data.showcase || []).filter((id) => card(id));
   const saveShown = (ids, msg) => run(() => api('PUT', 'showcase', { ids }), msg);
   const cardLabel = (c) => `${c.name} · ${c.setName} ${c.number} · ${VARIANTS[c.variant] || c.variant} (${c.id})`;
-  const SHAPES = { single: 'Single card', trio: 'Trio', diamond: 'Diamond (4)', ball: 'Ball (3)', shield: 'Shield (5)', poster: 'Poster (4, side by side)' };
+  const SHAPES = { single: 'Single card', trio: 'Trio', diamond: 'Diamond (4)', ball: 'Ball (3)', shield: 'Shield (5)', poster: 'Poster (4)' };
   const SHAPE_SLOTS = { single: 1, trio: 3, diamond: 4, ball: 3, shield: 5, poster: 4 };
   const COLORS = { gold: 'Gold', silver: 'Silver', crimson: 'Crimson', emerald: 'Emerald', violet: 'Violet', azure: 'Azure', rose: 'Rose', night: 'Night' };
-  const PATTERNS = { '': 'Pattern: auto', stars: 'Stars', sparkles: 'Sparkles', bolts: 'Bolts', flames: 'Flames', drops: 'Drops', leaves: 'Leaves', hearts: 'Hearts', moons: 'Moons', rings: 'Rings' };
+  const PATTERNS = { '': 'Auto', stars: 'Stars', sparkles: 'Sparkles', bolts: 'Bolts', flames: 'Flames', drops: 'Drops', leaves: 'Leaves', hearts: 'Hearts', moons: 'Moons', rings: 'Rings' };
   const opts = (map, sel) => Object.entries(map).map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('');
   // editFrames applies a change to a copy of the frames and saves the whole list.
   const editFrames = (fn, msg) => { const frames = JSON.parse(JSON.stringify(S.data.frames || [])); if (fn(frames) !== false) run(() => api('PUT', 'frames', { frames }), msg); };
