@@ -296,7 +296,8 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   const cardLabel = (c) => `${c.name} · ${c.setName} ${c.number} · ${VARIANTS[c.variant] || c.variant} (${c.id})`;
   const SHAPES = { single: 'Single card', trio: 'Trio', diamond: 'Diamond (4)', ball: 'Ball (3)', shield: 'Shield (5)', poster: 'Poster (4, side by side)' };
   const SHAPE_SLOTS = { single: 1, trio: 3, diamond: 4, ball: 3, shield: 5, poster: 4 };
-  const COLORS = { gold: 'Gold', silver: 'Silver', crimson: 'Crimson', emerald: 'Emerald', violet: 'Violet' };
+  const COLORS = { gold: 'Gold', silver: 'Silver', crimson: 'Crimson', emerald: 'Emerald', violet: 'Violet', azure: 'Azure', rose: 'Rose', night: 'Night' };
+  const PATTERNS = { '': 'Pattern: auto', stars: 'Stars', sparkles: 'Sparkles', bolts: 'Bolts', flames: 'Flames', drops: 'Drops', leaves: 'Leaves', hearts: 'Hearts', moons: 'Moons', rings: 'Rings' };
   const opts = (map, sel) => Object.entries(map).map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('');
   // editFrames applies a change to a copy of the frames and saves the whole list.
   const editFrames = (fn, msg) => { const frames = JSON.parse(JSON.stringify(S.data.frames || [])); if (fn(frames) !== false) run(() => api('PUT', 'frames', { frames }), msg); };
@@ -318,6 +319,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
           <label class="grow">Title<input class="field" name="name" placeholder="Optional, shown under the frame" autocomplete="off" maxlength="60"></label>
           <label>Shape<select class="field w-m" name="style">${opts(SHAPES)}</select></label>
           <label>Colour<select class="field w-m" name="color">${opts(COLORS)}</select></label>
+          <label>Pattern<select class="field w-m" name="pattern">${opts(PATTERNS)}</select></label>
           <button class="btn">New frame</button>
         </form>
         <datalist id="allcards"></datalist>
@@ -331,6 +333,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
             <label class="grow">Title<input class="field" data-ff="name" value="${esc(f.name || '')}" maxlength="60" autocomplete="off"></label>
             <label>Shape<select class="field w-m" data-ff="style">${opts(SHAPES, f.style)}</select></label>
             <label>Colour<select class="field w-m" data-ff="color">${opts(COLORS, f.color)}</select></label>
+            <label>Pattern<select class="field w-m" data-ff="pattern">${opts(PATTERNS, f.pattern || '')}</select></label>
             <div class="fracts"><button class="icon" data-act="frMove" data-d="-1" title="Earlier" aria-label="Move frame earlier"${i === 0 ? ' disabled' : ''}>‹</button><button class="icon" data-act="frMove" data-d="1" title="Later" aria-label="Move frame later"${i === fr.length - 1 ? ' disabled' : ''}>›</button><button class="icon del" data-act="frDel" title="Delete frame" aria-label="Delete frame">×</button></div>
           </div>
           <div class="frslots">${f.cards.map((id, k) => {
@@ -388,7 +391,7 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     } else if (f.id === 'wantForm') {
       run(async () => { const w = await api('POST', 'wanted', { set: setValue(f.set.value), number: f.number.value.trim(), note: f.note.value }); f.number.value = ''; f.note.value = ''; return w; }, (w) => `${w.name} is on your wanted list.`);
     } else if (f.id === 'frameForm') {
-      const fr = { name: f.name.value, style: f.style.value, color: f.color.value, cards: [] };
+      const fr = { name: f.name.value, style: f.style.value, color: f.color.value, pattern: f.pattern.value, cards: [] };
       f.name.value = '';
       editFrames((frames) => { frames.push(fr); }, 'Frame added. Pick its cards below.');
     } else if (f.id === 'showForm') {

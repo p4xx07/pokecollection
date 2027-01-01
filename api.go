@@ -862,7 +862,10 @@ func (a *App) setFrames(w http.ResponseWriter, r *http.Request) error {
 				f.Color = "gold"
 			}
 			if !frameColors[f.Color] {
-				return badRequest("frame %d: unknown colour %q (gold, silver, crimson, emerald, violet)", i+1, f.Color)
+				return badRequest("frame %d: unknown colour %q (gold, silver, crimson, emerald, violet, azure, rose, night)", i+1, f.Color)
+			}
+			if !framePatterns[f.Pattern] {
+				return badRequest("frame %d: unknown pattern %q (stars, sparkles, bolts, flames, drops, leaves, hearts, moons, rings)", i+1, f.Pattern)
 			}
 			cards := make([]string, slots)
 			for k := 0; k < slots && k < len(f.Cards); k++ {

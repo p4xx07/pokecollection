@@ -65,16 +65,18 @@ type Sale struct {
 // Frame is a shaped board on the showcase page. Cards has one entry per slot
 // of the shape; an empty string is an empty slot.
 type Frame struct {
-	ID    string   `json:"id"`
-	Name  string   `json:"name,omitempty"`
-	Style string   `json:"style"`
-	Color string   `json:"color"`
-	Cards []string `json:"cards"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name,omitempty"`
+	Style   string   `json:"style"`
+	Color   string   `json:"color"`
+	Pattern string   `json:"pattern,omitempty"` // motif on the mount; empty picks one to suit the colour
+	Cards   []string `json:"cards"`
 }
 
 // frameSlots is how many cards each frame shape holds.
 var frameSlots = map[string]int{"single": 1, "trio": 3, "diamond": 4, "ball": 3, "shield": 5, "poster": 4}
-var frameColors = map[string]bool{"gold": true, "silver": true, "crimson": true, "emerald": true, "violet": true}
+var frameColors = map[string]bool{"gold": true, "silver": true, "crimson": true, "emerald": true, "violet": true, "azure": true, "rose": true, "night": true}
+var framePatterns = map[string]bool{"": true, "stars": true, "sparkles": true, "bolts": true, "flames": true, "drops": true, "leaves": true, "hearts": true, "moons": true, "rings": true}
 
 type Data struct {
 	Version        int      `json:"version"`

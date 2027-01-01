@@ -126,12 +126,16 @@ body.frames .stage, body.frames .foot { display: none; }
 @keyframes hang { from { opacity: 0; transform: translateY(24px) scale(.96); } }
 /* a soft spot of light on the wall behind each frame */
 .frame::before { content: ""; position: absolute; inset: -14% -18%; z-index: -1; background: radial-gradient(closest-side, rgba(150, 170, 255, .16), transparent); pointer-events: none; }
-/* the title, on a small engraved plate */
+/* the title, on a ribbon across the bottom of the frame */
 .frame figcaption {
-  display: inline-block; margin-top: 18px; padding: 6px 16px 5px; border-radius: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase;
-  color: #4a3812; background: linear-gradient(180deg, #f3e4b3, #c7a35a 60%, #a98340); box-shadow: 0 2px 6px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .6);
+  position: relative; z-index: 2; display: inline-block; margin-top: -15px; padding: 8px 24px 7px; font-size: 12px; font-weight: 800; letter-spacing: 1.600px; text-transform: uppercase;
+  color: var(--rib, #fff); background: linear-gradient(180deg, var(--f1) -40%, var(--f2) 45%, var(--f3) 160%); box-shadow: 0 4px 10px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .45); text-shadow: 0 1px 0 rgba(0, 0, 0, .18);
 }
+.frame figcaption::before, .frame figcaption::after { content: ""; position: absolute; top: 7px; width: 22px; height: 100%; z-index: -1; background: var(--f3); }
+.frame figcaption::before { left: -14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%); }
+.frame figcaption::after { right: -14px; clip-path: polygon(0 0, 100% 0, 58% 50%, 100% 100%, 0 100%); }
 .frame figcaption:empty { display: none; }
+.f-diamond figcaption, .f-shield figcaption { margin-top: -34px; }
 
 /* A frame is three layers of the same shape: the moulding, a thin dark lip, and the light mount the cards sit on. */
 .board { container-type: inline-size; position: relative; aspect-ratio: var(--ratio); filter: drop-shadow(0 3.4cqw 3.6cqw rgba(0, 0, 0, .55)) drop-shadow(0 .4cqw .8cqw rgba(0, 0, 0, .5)); }
@@ -140,12 +144,15 @@ body.frames .stage, body.frames .foot { display: none; }
 .rim::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(120deg, rgba(255, 255, 255, .55), transparent 22%, transparent 75%, rgba(255, 255, 255, .18)); }
 .lip { inset: var(--b1, 3%); border-radius: calc(var(--rad) * .72); background: var(--f3); }
 .mat {
-  inset: calc(var(--b1, 3%) + .55%); border-radius: calc(var(--rad) * .66); overflow: hidden;
-  background: radial-gradient(rgba(60, 40, 90, .05) .8px, transparent 1.1px) 0 0 / 7px 7px, radial-gradient(120% 90% at 50% 18%, var(--m1), var(--m2));
-  box-shadow: inset 0 .9cqw 1.8cqw rgba(30, 20, 50, .28), inset 0 0 0 1px rgba(0, 0, 0, .06);
+  inset: calc(var(--b1, 3%) + .55%); border-radius: calc(var(--rad) * .66); overflow: hidden; isolation: isolate;
+  background: radial-gradient(95% 80% at 50% 46%, var(--m1) 28%, var(--m2) 100%);
+  box-shadow: inset 0 .9cqw 1.800cqw rgba(30, 20, 50, .3), inset 0 0 0 .35cqw color-mix(in srgb, var(--f2) 55%, transparent);
 }
+/* the pattern printed on the mount, in the frame's own ink, fading out behind the cards */
+.pat { position: absolute; inset: 0; background: var(--ink); opacity: var(--pop, .17); -webkit-mask: var(--pat) 0 0 / 11.500cqw 11.500cqw; mask: var(--pat) 0 0 / 11.500cqw 11.500cqw; }
+.mat::before { content: ""; position: absolute; inset: 0; z-index: 1; background: radial-gradient(62% 52% at 50% 48%, color-mix(in srgb, var(--m1) 88%, transparent), transparent); }
 /* light passing slowly over the mount */
-.mat::after { content: ""; position: absolute; inset: 0; background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, .6) 50%, transparent 58%) 120% 0 / 320% 100% no-repeat; animation: sweep 9s ease-in-out infinite; animation-delay: calc(var(--n) * 1.1s + 1s); }
+.mat::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, .6) 50%, transparent 58%) 120% 0 / 320% 100% no-repeat; animation: sweep 9s ease-in-out infinite; animation-delay: calc(var(--n) * 1.1s + 1s); }
 @keyframes sweep { 0%, 55% { background-position: 120% 0; } 100% { background-position: -40% 0; } }
 .slot { position: absolute; left: var(--x); top: var(--y); width: var(--sw); aspect-ratio: 245 / 337; transform: translate(-50%, -50%) rotate(var(--r)); }
 .slot:has(.tilting) { z-index: 3; }
@@ -153,32 +160,53 @@ body.frames .stage, body.frames .foot { display: none; }
 .slot .card.tilting { --up: -3%; --s: 1.07; box-shadow: 0 3.4cqw 4.2cqw rgba(40, 25, 70, .38), 0 .4cqw .8cqw rgba(0, 0, 0, .3); }
 .slot.open { border-radius: 4.4% / 3.2%; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent); }
 
-/* colours: a satin moulding, and a pale mount in the same family */
-.c-gold { --f1: #fbf0cb; --f2: #cfab62; --f3: #8d6c30; --m1: #fffdf6; --m2: #efe2c4; --ink: #5b4316; }
-.c-silver { --f1: #ffffff; --f2: #b9becd; --f3: #70768a; --m1: #fbfcff; --m2: #dde2ec; --ink: #3a4052; }
-.c-crimson { --f1: #f6b5ba; --f2: #b73342; --f3: #6b1220; --m1: #fff7f6; --m2: #f3d3d5; --ink: #6b1220; }
-.c-emerald { --f1: #b8ebd1; --f2: #2f9166; --f3: #145037; --m1: #f6fdf8; --m2: #d0ebdc; --ink: #145037; }
-.c-violet { --f1: #d8caf9; --f2: #6f52c6; --f3: #36227c; --m1: #faf7ff; --m2: #ddd3f5; --ink: #36227c; }
+/* ornaments: flourishes in the corners, a medallion on top, and a few sparkles */
+.corner { position: absolute; width: var(--cs, 9cqw); aspect-ratio: 1; background: linear-gradient(135deg, var(--f3), var(--f2)); opacity: .8; -webkit-mask: var(--corner) center / contain no-repeat; mask: var(--corner) center / contain no-repeat; pointer-events: none; }
+.corner.tl { left: var(--co); top: var(--co); }
+.corner.tr { right: var(--co); top: var(--co); rotate: 90deg; }
+.corner.br { right: var(--co); bottom: var(--co); rotate: 180deg; }
+.corner.bl { left: var(--co); bottom: var(--co); rotate: 270deg; }
+.medal {
+  position: absolute; left: 50%; top: var(--mt, -4.800cqw); width: var(--ms, 12cqw); aspect-ratio: 1; translate: -50% 0; border-radius: 50%; z-index: 2;
+  background: radial-gradient(circle at 34% 28%, var(--f1), var(--f2) 55%, var(--f3));
+  box-shadow: 0 .600cqw 1.400cqw rgba(0, 0, 0, .45), inset 0 0 0 .500cqw color-mix(in srgb, var(--f1) 70%, transparent), inset 0 0 0 .800cqw var(--f3);
+}
+.medal::after { content: ""; position: absolute; inset: 24%; background: var(--rib, #fff); -webkit-mask: var(--emb) center / contain no-repeat; mask: var(--emb) center / contain no-repeat; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .2)); }
+.spark { position: absolute; width: 5cqw; aspect-ratio: 1; background: #fff; pointer-events: none; z-index: 2; animation: twinkle 3.200s ease-in-out infinite; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); filter: drop-shadow(0 0 .800cqw var(--f1)); }
+.spark.s1 { left: -2%; top: 10%; }
+.spark.s2 { right: -2.500%; top: 58%; width: 3.600cqw; animation-delay: 1.100s; }
+.spark.s3 { right: 9%; top: -3%; width: 3cqw; animation-delay: 2s; }
+@keyframes twinkle { 0%, 100% { scale: .3; opacity: 0; } 45%, 55% { scale: 1; opacity: 1; } }
 
-.f-single { --fw: 310px; --ratio: 100 / 136; --rad: 5cqw; --b1: 5.5%; }
-.f-trio { --fw: 540px; --ratio: 100 / 64; --rad: 3.4cqw; }
-.f-ball { --fw: 440px; --ratio: 1; --rad: 50%; --b1: 3.4%; }
+/* colours: a satin moulding, a mount in the same family, and the ink of its pattern */
+.c-gold { --f1: #fff2c4; --f2: #d9ae52; --f3: #8f6a22; --m1: #fffaea; --m2: #f4d78f; --ink: #7a5410; --rib: #4a3506; }
+.c-silver { --f1: #ffffff; --f2: #b4bacb; --f3: #6b7187; --m1: #ffffff; --m2: #c9d1e2; --ink: #46506a; --rib: #2a3040; }
+.c-crimson { --f1: #ffc2c2; --f2: #cf3a48; --f3: #741321; --m1: #fff0ee; --m2: #f59a9c; --ink: #8c1a2b; }
+.c-emerald { --f1: #c2f3d8; --f2: #2f9d6b; --f3: #135238; --m1: #f0fdf3; --m2: #8bd9a9; --ink: #176543; }
+.c-violet { --f1: #e0d2ff; --f2: #7a58d6; --f3: #39237f; --m1: #f8f3ff; --m2: #bba3f2; --ink: #45289a; }
+.c-azure { --f1: #cbe9ff; --f2: #3b8fe0; --f3: #134a92; --m1: #eef8ff; --m2: #8ecbf7; --ink: #124a92; }
+.c-rose { --f1: #ffd9ea; --f2: #e8659f; --f3: #94215a; --m1: #fff3f8; --m2: #f8adcc; --ink: #94215a; }
+.c-night { --f1: #b6c0ff; --f2: #444cae; --f3: #14173f; --m1: #343b80; --m2: #10122d; --ink: #e6e9ff; --pop: .26; }
+.c-night .slot.open { border-color: rgba(255, 255, 255, .25); }
+.c-night .corner { background: linear-gradient(135deg, var(--f1), var(--f2)); }
+
+.f-single { --fw: 320px; --ratio: 100 / 136; --rad: 5cqw; --b1: 5.500%; --cs: 14cqw; --co: 8%; --ms: 17cqw; --mt: -7cqw; }
+.f-trio { --fw: 540px; --ratio: 100 / 64; --rad: 3.400cqw; --co: 5.200%; }
+.f-ball { --fw: 440px; --ratio: 1; --rad: 50%; --b1: 3.400%; --mt: -3cqw; }
 .f-ball .lip, .f-ball .mat { border-radius: 50%; }
-.f-ball .mat { background: repeating-radial-gradient(circle at 50% 50%, transparent 0 7.6%, color-mix(in srgb, var(--ink) 7%, transparent) 7.6% 8%), radial-gradient(120% 90% at 50% 18%, var(--m1), var(--m2)); }
-.f-diamond { --fw: 520px; --ratio: 1; --b1: 2.6%; --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 5 95 50 50 95 5 50Z' stroke='%23000' stroke-width='10' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.f-shield { --fw: 470px; --ratio: 100 / 115; --b1: 2.6%; --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M6 5H94V60L50 95 6 60Z' stroke='%23000' stroke-width='10' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.f-ball .mat { box-shadow: inset 0 .900cqw 1.800cqw rgba(30, 20, 50, .3), inset 0 0 0 .350cqw color-mix(in srgb, var(--f2) 55%, transparent), inset 0 0 0 2.600cqw color-mix(in srgb, var(--m1) 70%, transparent), inset 0 0 0 2.900cqw color-mix(in srgb, var(--f2) 45%, transparent); }
+.f-diamond { --fw: 520px; --ratio: 1; --b1: 2.600%; --mt: -1.500cqw; --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 5 95 50 50 95 5 50Z' stroke='%23000' stroke-width='10' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.f-shield { --fw: 470px; --ratio: 100 / 115; --b1: 2.600%; --mt: -3.500cqw; --mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M6 5H94V60L50 95 6 60Z' stroke='%23000' stroke-width='10' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .f-diamond .mat, .f-shield .mat { box-shadow: none; }
 
-/* A poster: four cards edge to edge, the title set beside them over a quiet pattern of rings. */
-.f-poster { --fw: 640px; --ratio: 100 / 70; --rad: 3cqw; --b1: 2.2%; }
-.f-poster .mat {
-  background:
-    repeating-radial-gradient(circle at 82% 50%, transparent 0 5.6cqw, color-mix(in srgb, var(--ink) 9%, transparent) 5.6cqw 5.9cqw),
-    linear-gradient(100deg, var(--m1) 40%, var(--m2));
-}
-.ptitle { position: absolute; left: 59%; right: 6%; top: 50%; translate: 0 -50%; margin: 0; text-align: left; font-size: 6.2cqw; line-height: 1.02; font-weight: 800; letter-spacing: -.03em; color: var(--ink); overflow-wrap: anywhere; }
-.ptitle::before { content: ""; display: block; width: 6cqw; height: .7cqw; border-radius: 99px; background: var(--f2); margin-bottom: 2.2cqw; }
-.f-poster .slot .card { border-radius: 3% / 2.2%; }
+/* A poster: four cards edge to edge, the title beside them over a large faint emblem. */
+.f-poster { --fw: 640px; --ratio: 100 / 70; --rad: 3cqw; --b1: 2.200%; --co: 4.600%; --ms: 10cqw; --mt: -4cqw; }
+.f-poster .mat { background: linear-gradient(100deg, var(--m1) 34%, var(--m2)); }
+.f-poster .mat::before { background: linear-gradient(90deg, color-mix(in srgb, var(--m1) 92%, transparent) 40%, transparent 62%); }
+.wm { position: absolute; right: 2%; top: 50%; width: 40%; aspect-ratio: 1; translate: 0 -50%; rotate: -10deg; background: var(--ink); opacity: .13; -webkit-mask: var(--emb) center / contain no-repeat; mask: var(--emb) center / contain no-repeat; }
+.ptitle { position: absolute; left: 58%; right: 7%; top: 50%; translate: 0 -50%; margin: 0; text-align: left; font-size: 6.200cqw; line-height: 1.020; font-weight: 800; letter-spacing: -.030em; color: var(--ink); overflow-wrap: anywhere; }
+.ptitle::before { content: ""; display: block; width: 6cqw; height: .700cqw; border-radius: 99px; background: var(--f2); margin-bottom: 2.200cqw; }
+.f-poster .slot .card { border-radius: 3% / 2.200%; }
 
 .made { margin: 0; padding: 0 16px 16px; text-align: center; font-size: 12.5px; color: rgba(238, 240, 255, .45); }
 .made a { color: rgba(238, 240, 255, .8); font-weight: 600; text-decoration: none; }

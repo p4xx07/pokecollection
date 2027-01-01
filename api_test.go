@@ -390,6 +390,9 @@ func TestFrames(t *testing.T) {
 	if code := put(map[string]any{"style": "star"}); code != 400 {
 		t.Errorf("unknown shape: status %d", code)
 	}
+	if code := put(map[string]any{"style": "trio", "pattern": "skulls"}); code != 400 {
+		t.Errorf("unknown pattern: status %d", code)
+	}
 	if code := put(map[string]any{"style": "trio", "cards": []string{"nope"}}); code != 400 {
 		t.Errorf("unknown card: status %d", code)
 	}

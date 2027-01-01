@@ -48,7 +48,7 @@ There is also a **Cerco** (wanted) tab listing the cards you are looking for.
 
 ![The showcase binder](docs/showcase.jpg)
 
-The same page has a second view, **Cornici**: frames that hold a few cards each, in six shapes (single card, trio, diamond, ball, shield, and a poster with four cards edge to edge beside its title) and five colours. Link it directly as `/vetrina#cornici`.
+The same page has a second view, **Cornici**: frames that hold a few cards each, in six shapes (single card, trio, diamond, ball, shield, and a poster with four cards edge to edge beside its title), eight colours and nine patterns for the mount (stars, flames, leaves, drops and so on). Each frame gets a medallion with its motif, and its title on a ribbon. Link it directly as `/vetrina#cornici`.
 
 ![Frames](docs/frames.jpg)
 
@@ -231,7 +231,7 @@ All routes are on the admin port and need `Authorization: Bearer <ADMIN_PASSWORD
 | `POST /api/admin/wanted` | `{"set", "number", "note"}` | Add a wanted card. |
 | `DELETE /api/admin/wanted/{id}` | | Remove a wanted card. |
 | `PUT /api/admin/showcase` | `{"ids": [...]}` | Replace the showcase list, in binder order. |
-| `PUT /api/admin/frames` | `{"frames": [{"name", "style", "color", "cards": [...]}]}` | Replace the frames. An empty string in `cards` is an empty slot. |
+| `PUT /api/admin/frames` | `{"frames": [{"name", "style", "color", "pattern", "cards": [...]}]}` | Replace the frames. An empty string in `cards` is an empty slot. |
 | `POST /api/admin/sync-prices` | | Refresh prices now. |
 
 The public port has one data route, `GET /api/collection`. It leaves out the raw market prices, the reserved quantities and the sales history.

@@ -20,7 +20,8 @@ Reading
   lookup <set> <number>       one card on TCGdex, nothing is saved
   showcase [id ...]           the cards on the showcase page; with ids, replaces the list in that order
   frames [file.json]          the frames on the showcase page, as JSON; with a file, replaces them
-                              [{"name", "style": single|trio|diamond|ball|shield|poster, "color": gold|silver|crimson|emerald|violet, "cards": [ids]}]
+                              [{"name", "style": single|trio|diamond|ball|shield|poster, "color": gold|silver|crimson|emerald|violet|azure|rose|night,
+                                "pattern": stars|sparkles|bolts|flames|drops|leaves|hearts|moons|rings, "cards": [ids]}]
   wanted                      the wanted list
   sales                       the private sales history
 
