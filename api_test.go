@@ -317,3 +317,27 @@ func TestStoreSurvivesRestart(t *testing.T) {
 		}
 	})
 }
+
+func TestPublicSetList(t *testing.T) {
+	h := newHarness(t, 0)
+	h.mustImport(map[string]any{"set": "sv04", "number": "125", "variant": "reverse"})
+
+	rec := httptest.NewRecorder()
+	h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/sets/sv04", nil))
+	var set struct {
+		Cards []struct{ Number, Name string } `json:"cards"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &set); err != nil || rec.Code != 200 {
+		t.Fatalf("status %d, %v: %s", rec.Code, err, rec.Body)
+	}
+	if len(set.Cards) != 2 || set.Cards[0].Number != "001" || set.Cards[0].Name != "Surskit" {
+		t.Errorf("set cards: %+v", set.Cards)
+	}
+
+	// A set with no card in the collection is not served.
+	rec = httptest.NewRecorder()
+	h.public.ServeHTTP(rec, httptest.NewRequest("GET", "/api/sets/me06", nil))
+	if rec.Code != 404 {
+		t.Errorf("unowned set: status %d", rec.Code)
+	}
+}

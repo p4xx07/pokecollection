@@ -129,6 +129,40 @@ func (a *App) publicHandler(static fs.FS) http.Handler {
 		})
 		writeJSON(w, http.StatusOK, out)
 	})
+	// The card list of a set in the collection, so the page can show what is missing from it.
+	mux.HandleFunc("GET /api/sets/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, owned := r.PathValue("id"), false
+		a.store.View(func(d *Data) {
+			for i := range d.Cards {
+				if d.Cards[i].Set == id {
+					owned = true
+					return
+				}
+			}
+		})
+		if !owned {
+			writeErr(w, errNotFound)
+			return
+		}
+		set, err := a.tcg.SetDetail(r.Context(), id)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		type brief struct {
+			Number string `json:"number"`
+			Name   string `json:"name"`
+			Image  string `json:"image,omitempty"`
+		}
+		out := struct {
+			ID    string  `json:"id"`
+			Cards []brief `json:"cards"`
+		}{ID: set.ID, Cards: []brief{}}
+		for _, c := range set.Cards {
+			out.Cards = append(out.Cards, brief{Number: c.LocalID, Name: c.Name, Image: c.Image})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 	mux.Handle("/", http.FileServerFS(static))
 	return secure(csp, mux)
 }

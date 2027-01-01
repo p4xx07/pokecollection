@@ -102,13 +102,20 @@ textarea.field { padding: 10px 12px; width: 100%; resize: vertical; line-height:
   background-image: radial-gradient(rgba(255, 255, 255, .13) 1px, transparent 1.4px); background-size: 22px 22px;
   mask-image: linear-gradient(90deg, transparent, #000 60%);
 }
-.ball { position: absolute; fill: none; stroke: rgba(255, 255, 255, .11); stroke-width: 5; will-change: transform; }
-.ball .dot { fill: rgba(255, 255, 255, .11); stroke: none; }
-.ball.b1 { width: 420px; right: -90px; top: -130px; transform: translate(calc(var(--mx) * -14px), calc(var(--my) * -10px + var(--sy) * .25px)) rotate(calc(-18deg + var(--sy) * .05deg)); }
-.ball.b2 { width: 170px; left: 38%; bottom: -80px; stroke-width: 6; transform: translate(calc(var(--mx) * 10px), calc(var(--my) * 8px + var(--sy) * -.12px)) rotate(calc(24deg + var(--sy) * -.08deg)); }
-.ball.b3 { width: 76px; left: 4%; top: 18px; stroke-width: 7; transform: translate(calc(var(--mx) * 20px), calc(var(--my) * 14px + var(--sy) * .4px)) rotate(12deg); }
-.hero-in { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 250px; padding-top: 34px; padding-bottom: 34px; }
-.hero-text { min-width: 0; animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; }
+/* Light that follows the pointer. */
+.hero-bg::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(460px circle at calc(50% + var(--mx) * 50%) calc(50% + var(--my) * 50%), rgba(140, 170, 255, .22), transparent 70%);
+}
+/* Three layers at different depths: the far one is large and slow, the near one small, fast and out of focus. */
+.ball { position: absolute; fill: none; stroke: rgba(255, 255, 255, .10); stroke-width: 5; will-change: transform; animation: spin 120s linear infinite; }
+.ball .dot { fill: rgba(255, 255, 255, .10); stroke: none; }
+.ball.b1 { width: 420px; right: -90px; top: -130px; transform: translate3d(calc(var(--mx) * -8px), calc(var(--my) * -6px + var(--sy) * .30px), 0); }
+.ball.b2 { width: 170px; left: 38%; bottom: -80px; stroke-width: 6; stroke: rgba(255, 255, 255, .13); animation-duration: 80s; animation-direction: reverse; transform: translate3d(calc(var(--mx) * 18px), calc(var(--my) * 12px + var(--sy) * .12px), 0); }
+.ball.b3 { width: 84px; left: 4%; top: 14px; stroke-width: 7; stroke: rgba(255, 255, 255, .16); filter: blur(1.6px); animation-duration: 50s; transform: translate3d(calc(var(--mx) * 34px), calc(var(--my) * 24px + var(--sy) * -.10px), 0); }
+@keyframes spin { to { rotate: 360deg; } }
+.hero-in { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 300px; padding-top: 40px; padding-bottom: 40px; }
+.hero-text { min-width: 0; animation: rise .6s cubic-bezier(.2, .7, .2, 1) both; translate: 0 calc(var(--sy) * .16px); opacity: calc(1 - var(--sy) / 380); }
 .eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: 2.2px; text-transform: uppercase; color: var(--pop); margin-bottom: 8px; }
 .eyebrow:empty { display: none; }
 .hero h1 { font-size: clamp(30px, 5.2vw, 54px); line-height: 1.04; letter-spacing: -1.2px; font-weight: 800; text-wrap: balance; }
@@ -118,19 +125,46 @@ textarea.field { padding: 10px 12px; width: 100%; resize: vertical; line-height:
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shine 6s linear infinite;
 }
 .hero-sum { margin: 12px 0 18px; color: rgba(255, 255, 255, .78); font-size: 15px; }
-.fan { position: relative; flex: none; width: 370px; height: 240px; }
-.fancard {
-  position: absolute; left: 50%; top: 50%; width: 148px; aspect-ratio: 245 / 337; margin: -102px 0 0 -74px; padding: 0; border: 0;
-  border-radius: 4.2% / 3%; overflow: hidden; background: #26306e; box-shadow: 0 14px 34px rgba(5, 8, 30, .55);
-  transform: translate(calc(var(--tx) + var(--mx) * var(--depth)), calc(var(--ty) + var(--my) * var(--depth) * .6)) rotate(var(--rot));
-  transition: transform .25s ease-out, box-shadow .25s; animation: deal .7s cubic-bezier(.2, .8, .2, 1) both;
+/* The fan is one 3D object: it turns a little towards the pointer, and its cards sit at different depths. */
+.fan {
+  position: relative; flex: none; width: 370px; height: 240px; margin-right: 26px; transform-style: preserve-3d;
+  transform: perspective(1000px) translateY(calc(var(--sy) * -.07px)) rotateY(calc(var(--mx) * 9deg)) rotateX(calc(var(--my) * -7deg));
 }
-.fancard img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fancard.f0 { --tx: -104px; --ty: 12px; --rot: -11deg; --depth: 10px; animation-delay: .1s; }
-.fancard.f1 { --tx: 0px; --ty: -8px; --rot: 1deg; --depth: 22px; z-index: 2; animation-delay: .2s; }
-.fancard.f2 { --tx: 104px; --ty: 14px; --rot: 12deg; --depth: 14px; animation-delay: .3s; }
-.fancard:hover, .fancard:focus-visible { z-index: 3; box-shadow: 0 22px 44px rgba(5, 8, 30, .7); transform: translate(calc(var(--tx) + var(--mx) * var(--depth)), calc(var(--ty) - 14px)) rotate(calc(var(--rot) * .3)) scale(1.06); }
-@keyframes deal { from { opacity: 0; transform: translate(0, 60px) rotate(0deg) scale(.8); } }
+.fancard {
+  --push: 0px; --lift: 0px; --k: 1; --s: 1;
+  position: absolute; left: 50%; top: 50%; width: 148px; aspect-ratio: 245 / 337; margin: -102px 0 0 -74px; padding: 0; border: 0; background: none;
+  transform: translate3d(calc(var(--tx) + var(--push)), calc(var(--ty) + var(--lift)), var(--z)) rotate(calc(var(--rot) * var(--k))) scale(var(--s));
+  transition: transform .55s cubic-bezier(.2, 1.25, .35, 1), filter .4s;
+  animation: deal .8s cubic-bezier(.2, .8, .2, 1) both, float 7s ease-in-out infinite;
+}
+.fc {
+  position: absolute; inset: 0; display: block; border-radius: 4.2% / 3%; overflow: hidden; background: #26306e;
+  box-shadow: 0 14px 30px rgba(5, 8, 30, .5), 0 2px 6px rgba(5, 8, 30, .4);
+  transform: perspective(620px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .6s cubic-bezier(.2, 1.2, .35, 1), box-shadow .4s;
+}
+.fc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fc::before, .fc::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.fc::before {
+  background: linear-gradient(115deg, transparent 20%, #ff5ea0 36%, #ffe45e 45%, #5ef3ff 54%, #8a7bff 63%, transparent 78%);
+  background-size: 260% 260%; background-position: var(--px, 50%) var(--py, 50%); mix-blend-mode: color-dodge;
+}
+.fc::after { background: radial-gradient(circle at var(--px, 50%) var(--py, 50%), rgba(255, 255, 255, .55), transparent 55%); mix-blend-mode: soft-light; }
+.fancard.f0 { --tx: -104px; --ty: 12px; --rot: -11deg; --z: 0px; animation-delay: .1s, -2s; }
+.fancard.f1 { --tx: 0px; --ty: -8px; --rot: 1deg; --z: 34px; animation-delay: .2s, -4.5s; }
+.fancard.f2 { --tx: 104px; --ty: 14px; --rot: 12deg; --z: 12px; animation-delay: .3s, -.5s; }
+/* The card under the pointer comes forward and straightens; the others make room and dim. */
+.fancard:hover, .fancard:focus-visible { --lift: -14px; --k: .2; --s: 1.07; --z: 90px; outline: none; }
+.fancard:hover .fc, .fancard:focus-visible .fc { box-shadow: 0 34px 60px rgba(5, 8, 30, .6), 0 6px 14px rgba(5, 8, 30, .45); }
+.fancard.tilting .fc { transition: transform .1s linear, box-shadow .4s; }
+.fancard.tilting .fc::before { opacity: .34; }
+.fancard.tilting .fc::after { opacity: 1; }
+.fan:has(.fancard:hover) .fancard:not(:hover) { filter: brightness(.72) saturate(.85); }
+.fan:has(.f0:hover) .f1 { --push: 20px; } .fan:has(.f0:hover) .f2 { --push: 30px; }
+.fan:has(.f1:hover) .f0 { --push: -26px; } .fan:has(.f1:hover) .f2 { --push: 26px; }
+.fan:has(.f2:hover) .f1 { --push: -20px; } .fan:has(.f2:hover) .f0 { --push: -30px; }
+@keyframes float { 50% { translate: 0 -7px; } }
+@keyframes deal { from { opacity: 0; transform: translate3d(0, 70px, 0) rotate(0deg) scale(.8); } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes shine { to { background-position: -220% 0; } }
 .tabsbar { background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -166,12 +200,29 @@ textarea.field { padding: 10px 12px; width: 100%; resize: vertical; line-height:
 
 /* ── card grid ────────────────────────────── */
 main { padding-bottom: 120px; }
-.sethead { display: flex; gap: 12px; margin: 34px 0 14px; }
-.sethead:first-child { margin-top: 12px; }
-.sethead { align-items: center; }
+.sethead { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin: 34px 0 14px; }
+.setblock:first-child .sethead { margin-top: 12px; }
 .sethead img { height: 40px; max-width: 150px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.setname { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .sethead h2 { font-size: 18px; letter-spacing: -.2px; }
-.sethead span { color: var(--dim); font-size: 13px; }
+.setname span { color: var(--dim); font-size: 13px; white-space: nowrap; }
+/* how much of the set is owned */
+.prog { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.prog .track { width: 150px; height: 8px; border-radius: 99px; background: var(--sunken); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.prog .track i { display: block; height: 100%; min-width: 8px; border-radius: 99px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--pop))); transition: width .6s cubic-bezier(.2, .7, .2, 1); }
+.prog.full .track i { background: var(--pop); }
+.prog b { color: var(--text); }
+.prog em { font-style: normal; font-weight: 700; color: var(--text); }
+.link { border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.tile.ghost .pic { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; background: transparent; }
+.tile.ghost .pic img { filter: grayscale(1) brightness(.9); opacity: .28; }
+.tile.ghost .pic:has(img) .ph { display: none; }
+.tile.ghost .meta b, .tile.ghost .meta span { color: var(--dim); }
+@media (max-width: 820px) {
+  .prog { margin-left: 0; width: 100%; }
+  .prog .track { flex: 1; width: auto; }
+}
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: 18px 14px; }
 .tile { min-width: 0; display: flex; flex-direction: column; }
 .pic {

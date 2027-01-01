@@ -36,6 +36,10 @@ The page follows the visitor's light or dark setting.
 
 ![Dark mode](docs/collection-dark.jpg)
 
+Each set shows how much of it you own. **Mostra mancanti** fills in the cards you do not have yet, in number order.
+
+![A set with its missing cards](docs/missing.jpg)
+
 There is also a **Cerco** (wanted) tab listing the cards you are looking for.
 
 ## Deploy
@@ -236,7 +240,9 @@ Build the image yourself:
 docker build -t pokecollection .
 ```
 
-Publish it for amd64 and arm64 to GitHub Container Registry (needs a token with the `write:packages` scope):
+Every push to `main` or `dev` runs the tests and publishes the image for amd64 and arm64 to GitHub Container Registry (`.github/workflows/publish.yml`). A `v*` git tag also publishes that version number.
+
+To publish by hand instead (needs a token with the `write:packages` scope):
 
 ```sh
 tools/publish-image.sh 0.1.0

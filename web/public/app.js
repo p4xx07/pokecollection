@@ -23,6 +23,7 @@
       preview: 'Anteprima del messaggio', clear: 'Svuota la richiesta',
       set: 'Set', number: 'Numero', rarity: 'Rarità', version: 'Versione', available: 'Disponibili', noteLabel: 'Note',
       msgHello: 'Ciao! Mi interessano queste carte della tua collezione:', msgTotal: 'Totale: {0} ({1})', msgAsk: 'prezzo da concordare',
+      progress: '{0} di {1}', showMissing: 'Mostra mancanti', hideMissing: 'Nascondi mancanti', missing: 'Manca', complete: 'Completo',
       gone: 'Alcune carte della richiesta non sono più disponibili e sono state tolte.',
       loadError: 'Impossibile caricare la collezione. Riprova tra poco.',
     },
@@ -46,6 +47,7 @@
       preview: 'Message preview', clear: 'Clear the request',
       set: 'Set', number: 'Number', rarity: 'Rarity', version: 'Version', available: 'Available', noteLabel: 'Notes',
       msgHello: 'Hi! I am interested in these cards from your collection:', msgTotal: 'Total: {0} ({1})', msgAsk: 'price on request',
+      progress: '{0} of {1}', showMissing: 'Show missing', hideMissing: 'Hide missing', missing: 'Missing', complete: 'Complete',
       gone: 'Some cards in the request are no longer available and were removed.',
       loadError: 'Could not load the collection. Try again shortly.',
     },
@@ -63,7 +65,8 @@
   let D = { cards: [], wanted: [] };
   const byId = new Map();
   const cart = new Map(); // card id -> quantity
-  const ui = { tab: 'cards', q: '', set: '', sort: 'set' };
+  const ui = { tab: 'cards', q: '', set: '', sort: 'set', missing: new Set() };
+  const setLists = new Map(); // set id -> every card of the set, loaded when its missing cards are asked for
   const CART_KEY = 'pokecollection.request';
 
   /* ── request state ───────────────────────── */
@@ -163,12 +166,58 @@
       const sorters = { up: byPrice(1), down: byPrice(-1), name: (a, b) => a.name.localeCompare(b.name) || cmpNum(a, b), new: (a, b) => b.order - a.order };
       return `<div class="grid" style="margin-top:16px">${list.sort(sorters[ui.sort]).map(tile).join('')}</div>`;
     }
+    const q = fold(ui.q).trim();
     const groups = new Map();
     for (const c of list) (groups.get(c.set) || groups.set(c.set, []).get(c.set)).push(c);
     const ordered = [...groups.values()].sort((a, b) => String(b[0].setDate || '').localeCompare(String(a[0].setDate || '')) || a[0].setName.localeCompare(b[0].setName));
     const logo = (c) => (c.image ? `<img src="${esc(c.image.replace(/\/[^/]+$/, '/logo.png'))}" alt="">` : '');
-    return ordered.map((g) => `<div class="sethead">${logo(g[0])}<h2>${esc(g[0].setName)}</h2><span>${esc(nCards(g.reduce((s, c) => s + Math.max(c.qty, 1), 0)))}</span></div>
-      <div class="grid">${g.sort(cmpNum).map(tile).join('')}</div>`).join('');
+    return ordered.map((g) => {
+      const c = g[0], p = progress(c.set), open = ui.missing.has(c.set) && setLists.has(c.set);
+      const ghosts = open ? missingCards(c.set).filter((m) => !q || fold(m.name).includes(q) || fold(m.number) === q.replace(/^#/, '')) : [];
+      const tiles = g.map((x) => [x, tile]).concat(ghosts.map((m) => [m, ghost])).sort((x, y) => cmpNum(x[0], y[0]));
+      const bar = !p ? '' : `<div class="prog${p.have >= p.total ? ' full' : ''}" role="img" aria-label="${esc(t('progress', p.have, p.total))}">
+          <div class="track"><i style="width:${Math.min(100, (p.have / p.total) * 100).toFixed(1)}%"></i></div>
+          <span><b>${p.have}</b> / ${p.total}</span>
+          ${p.have >= p.total ? `<em>${esc(t('complete'))}</em>` : `<button class="link" data-act="missing" data-set="${esc(c.set)}" aria-pressed="${open}">${esc(t(open ? 'hideMissing' : 'showMissing'))}</button>`}
+        </div>`;
+      return `<section class="setblock"><div class="sethead">${logo(c)}<div class="setname"><h2>${esc(c.setName)}</h2><span>${esc(nCards(g.reduce((s, x) => s + Math.max(x.qty, 1), 0)))}</span></div>${bar}</div>
+      <div class="grid">${tiles.map(([x, fn], i) => fn(x, i)).join('')}</div></section>`;
+    }).join('');
+  }
+  // Progress counts the numbered cards of the main set: the 182 in "125/182".
+  const mainNo = (n, total) => (/^\d+$/.test(n) && +n >= 1 && +n <= total ? +n : 0);
+  function progress(set) {
+    const mine = D.cards.filter((c) => c.set === set);
+    const total = mine[0] && mine[0].setTotal;
+    if (!total) return null;
+    return { total, have: new Set(mine.map((c) => mainNo(c.number, total)).filter(Boolean)).size };
+  }
+  function missingCards(set) {
+    const mine = D.cards.filter((c) => c.set === set), total = mine[0].setTotal;
+    const have = new Set(mine.map((c) => mainNo(c.number, total)));
+    return setLists.get(set).filter((m) => mainNo(m.number, total) && !have.has(mainNo(m.number, total)))
+      .map((m) => ({ ...m, variant: '', setTotal: total }));
+  }
+  function ghost(m, i) {
+    return `<article class="tile ghost" style="--i:${Math.min(i || 0, 24)}">
+      <div class="pic" title="${esc(t('missing'))}">${picture(m)}</div>
+      <div class="meta"><b>${esc(m.name)}</b><span>#${esc(num(m))}</span></div>
+    </article>`;
+  }
+  async function toggleMissing(set) {
+    if (ui.missing.delete(set)) return refresh();
+    ui.missing.add(set);
+    if (!setLists.has(set)) {
+      try {
+        const r = await fetch('api/sets/' + encodeURIComponent(set));
+        if (!r.ok) throw new Error(r.status);
+        setLists.set(set, (await r.json()).cards);
+      } catch (e) {
+        ui.missing.delete(set);
+        return toast(t('loadError'), true);
+      }
+    }
+    refresh();
   }
   function renderWanted() {
     if (!D.wanted.length) return `<div class="empty">${esc(t('wantedEmpty'))}</div>`;
@@ -270,29 +319,40 @@
   function renderFan() {
     const best = D.cards.filter((c) => c.image).sort((a, b) => canAsk(b) - canAsk(a) || (b.price || 0) - (a.price || 0)).slice(0, 3);
     const order = best.length === 3 ? [best[1], best[0], best[2]] : best;
-    $('#fan').innerHTML = order.map((c, i) => `<button class="fancard f${best.length === 1 ? 1 : i}" data-id="${esc(c.id)}" aria-label="${esc(c.name)}"><img src="${esc(img(c, 'low'))}" alt=""></button>`).join('');
+    $('#fan').innerHTML = order.map((c, i) => `<button class="fancard f${best.length === 1 ? 1 : i}" data-id="${esc(c.id)}" aria-label="${esc(c.name)}"><span class="fc"><img src="${esc(img(c, 'low'))}" alt=""></span></button>`).join('');
     $('#fan').hidden = !best.length;
   }
   function motion() {
     const hero = $('#hero');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The hero eases towards the pointer and the scroll position instead of jumping to them.
+    const cur = { x: 0, y: 0, s: 0 }, to = { x: 0, y: 0, s: 0 };
+    let raf = 0;
+    const step = () => {
+      let moving = false;
+      for (const k in cur) {
+        const d = to[k] - cur[k];
+        if (Math.abs(d) > (k === 's' ? 0.3 : 0.002)) { cur[k] += d * (k === 's' ? 0.18 : 0.07); moving = true; } else cur[k] = to[k];
+      }
+      hero.style.setProperty('--mx', cur.x.toFixed(4));
+      hero.style.setProperty('--my', cur.y.toFixed(4));
+      hero.style.setProperty('--sy', cur.s.toFixed(1));
+      raf = moving ? requestAnimationFrame(step) : 0;
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(step); };
     hero.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
       const r = hero.getBoundingClientRect();
-      hero.style.setProperty('--mx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-      hero.style.setProperty('--my', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+      to.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+      to.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      go();
     });
-    hero.addEventListener('pointerleave', () => { hero.style.setProperty('--mx', 0); hero.style.setProperty('--my', 0); });
-    let ticking = false;
-    addEventListener('scroll', () => {
-      if (ticking || scrollY > hero.offsetHeight) return;
-      ticking = true;
-      requestAnimationFrame(() => { hero.style.setProperty('--sy', scrollY); ticking = false; });
-    }, { passive: true });
+    hero.addEventListener('pointerleave', () => { to.x = 0; to.y = 0; go(); });
+    addEventListener('scroll', () => { to.s = Math.min(scrollY, hero.offsetHeight); go(); }, { passive: true });
     // Cards tilt towards the pointer and catch the light.
     document.addEventListener('pointermove', (e) => {
-      const el = e.target.closest && e.target.closest('.pic');
-      if (!el || e.pointerType === 'touch') return;
+      const el = e.target.closest && e.target.closest('.pic, .fancard');
+      if (!el || e.pointerType === 'touch' || el.closest('.ghost')) return;
       const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
       el.classList.add('tilting');
       el.style.setProperty('--rx', ((0.5 - y) * 16).toFixed(2) + 'deg');
@@ -301,7 +361,7 @@
       el.style.setProperty('--py', (y * 100).toFixed(1) + '%');
     });
     document.addEventListener('pointerout', (e) => {
-      const el = e.target.closest && e.target.closest('.pic');
+      const el = e.target.closest && e.target.closest('.pic, .fancard');
       if (!el || el.contains(e.relatedTarget)) return;
       el.classList.remove('tilting');
       el.style.removeProperty('--rx'); el.style.removeProperty('--ry');
@@ -316,6 +376,7 @@
     const n = cart.get(id) || 0;
     switch (b.dataset.act) {
       case 'open': openDetail(id); break;
+      case 'missing': toggleMissing(b.dataset.set); return;
       case 'inc': setQty(id, n + 1); break;
       case 'dec': setQty(id, n - 1); break;
       case 'copy': copyMessage(); break;
