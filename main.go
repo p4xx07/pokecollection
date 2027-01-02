@@ -28,6 +28,7 @@ var webFS embed.FS
 type Config struct {
 	Owner      string
 	Vinted     string
+	Visits     bool
 	Lang       string
 	Note       string
 	Password   string
@@ -71,6 +72,7 @@ func loadConfig() Config {
 		TCGURL:     env("TCGDEX_URL", ""),
 		SyncHours:  envFloat("PRICE_SYNC_HOURS", 6),
 		MinPrice:   envFloat("MIN_PRICE", 0),
+		Visits:     strings.ToLower(env("VISIT_STATS", "on")) != "off",
 	}
 }
 
@@ -104,6 +106,10 @@ func main() {
 	}
 	app := &App{cfg: cfg, store: store, tcg: NewTCG(cfg.TCGURL, cfg.Lang, filepath.Join(cfg.DataDir, "cache"))}
 
+	if cfg.Visits {
+		app.visits = OpenVisits(filepath.Join(cfg.DataDir, "visits.json"))
+	}
+
 	public, _ := fs.Sub(webFS, "web/public")
 	admin, _ := fs.Sub(webFS, "web/admin")
 
@@ -131,6 +137,9 @@ func main() {
 		}()
 	}
 	go app.syncLoop(ctx)
+	if app.visits != nil {
+		go app.visits.Loop(ctx)
+	}
 
 	select {
 	case err := <-errc:
@@ -141,5 +150,8 @@ func main() {
 	defer cancel()
 	for _, s := range servers {
 		_ = s.Shutdown(shut)
+	}
+	if app.visits != nil {
+		_ = app.visits.Save()
 	}
 }

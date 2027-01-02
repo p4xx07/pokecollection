@@ -60,6 +60,16 @@ Pick the cards and their order in the admin **Showcase** tab, or with the star n
 
 Visitors can narrow the collection with chips under the search field: Pokémon, Trainer or Energy; the energy type of a Pokémon; Items, Pokémon Tools, Supporters and Stadiums; holo, reverse and ex. Only the chips that match something in the collection are shown. The category and type of a card come from TCGdex when it is imported; cards saved by an older version get them at the next price sync.
 
+## Visit statistics
+
+The admin page has a **Visits** tab: visitors per day for the last 30 days, where they came from, which pages they opened, and whether they copied a request or opened your Vinted profile.
+
+The pages report each view to `POST /api/visit`. Nothing is stored in the browser and no address is saved: a visitor is a hash of address and browser with a salt that is replaced every day, so the same person on two days counts as two visitors. Crawlers that do not run scripts are not counted. The log is `visits.json` in `DATA_DIR`, capped at 20,000 entries.
+
+Apps such as Vinted do not tell a site where a visitor comes from. Add a tag to the link you publish, for example `https://your-site/?da=vinted`, and those visitors are listed as Vinted. Any short tag works (`?da=instagram`).
+
+Behind a reverse proxy the visitor's address is read from `CF-Connecting-IP`, `X-Real-IP` or `X-Forwarded-For`. Visits from private addresses are treated as your own and hidden unless you tick the box. Set `VISIT_STATS=off` to turn the whole thing off.
+
 ## Selling on CardTrader and Cardmarket
 
 The admin **Marketplaces** tab downloads a CSV file of everything that is for sale right now: cards not marked Keep, minus reserved copies, at the price the site shows. Set the condition and the language of each card there first (Near Mint and the site language unless you change them). From the command line: `node tools/pc.mjs export cardtrader stock.csv`.
@@ -116,6 +126,7 @@ The [`compose.yaml`](compose.yaml) in this repository is the same stack, reading
 | `SITE_NOTE` | empty | A line shown under the header, for example shipping terms. |
 | `MIN_PRICE` | `0` | Cards whose market price is lower are listed at this price. |
 | `PRICE_SYNC_HOURS` | `6` | How often prices are refreshed. `0` turns the sync off. |
+| `VISIT_STATS` | `on` | `off` stops counting visits. |
 | `PUBLIC_ADDR` | `:8080` | Listen address of the public site. |
 | `ADMIN_ADDR` | `:8081` | Listen address of the admin page. |
 | `DATA_DIR` | `/data` | Where `collection.json` is stored. |
@@ -250,6 +261,7 @@ All routes are on the admin port and need `Authorization: Bearer <ADMIN_PASSWORD
 | `GET /api/admin/export?market=cardtrader\|cardmarket` | | The cards for sale right now, as a CSV file. |
 | `PUT /api/admin/frames` | `{"frames": [{"name", "style", "color", "pattern", "cards": [...]}]}` | Replace the frames. An empty string in `cards` is an empty slot. |
 | `POST /api/admin/sync-prices` | | Refresh prices now. |
+| `GET /api/admin/visits` | | The visit log. |
 
 The public port has one data route, `GET /api/collection`. It leaves out the raw market prices, the reserved quantities and the sales history.
 

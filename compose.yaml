@@ -18,6 +18,7 @@ services:
       MIN_PRICE: ${MIN_PRICE:-0}
       # How often market prices are refreshed from TCGdex. 0 turns it off.
       PRICE_SYNC_HOURS: ${PRICE_SYNC_HOURS:-6}
+      VISIT_STATS: ${VISIT_STATS:-on}
       TZ: ${TZ:-Europe/Rome}
     ports:
       # Public site, read-only. Point your reverse proxy here.

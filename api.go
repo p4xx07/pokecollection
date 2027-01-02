@@ -26,6 +26,7 @@ type App struct {
 	tcg     *TCG
 	syncing atomic.Bool
 	lim     limiter
+	visits  *Visits
 }
 
 func nowStamp() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -184,6 +185,7 @@ func (a *App) publicHandler(static fs.FS) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	mux.HandleFunc("POST /api/visit", a.visit)
 	// The showcase has its own address so it can be linked on its own.
 	for _, path := range []string{"GET /vetrina", "GET /showcase"} {
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, static, "binder.html") })
@@ -270,6 +272,14 @@ func (a *App) adminHandler(static, public fs.FS) http.Handler {
 	mux.Handle("PUT /api/admin/showcase", auth(a.setShowcase))
 	mux.Handle("PUT /api/admin/frames", auth(a.setFrames))
 	mux.Handle("GET /api/admin/export", auth(a.export))
+	mux.Handle("GET /api/admin/visits", auth(func(w http.ResponseWriter, r *http.Request) error {
+		out := []Visit{}
+		if a.visits != nil {
+			out = a.visits.List()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"visits": out})
+		return nil
+	}))
 	mux.Handle("POST /api/admin/sync-prices", auth(func(w http.ResponseWriter, r *http.Request) error {
 		n, err := a.SyncPrices(r.Context())
 		if err != nil {

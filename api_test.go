@@ -522,3 +522,61 @@ func TestClassify(t *testing.T) {
 		t.Errorf("after sync: category %q", c.Category)
 	}
 }
+
+func TestVisits(t *testing.T) {
+	h := newHarness(t, 0)
+	h.app.visits = OpenVisits(filepath.Join(t.TempDir(), "visits.json"))
+	post := func(ua, remote, fwd, body string) {
+		req := httptest.NewRequest("POST", "/api/visit", strings.NewReader(body))
+		req.Header.Set("User-Agent", ua)
+		req.RemoteAddr = remote
+		if fwd != "" {
+			req.Header.Set("X-Forwarded-For", fwd)
+		}
+		rec := httptest.NewRecorder()
+		h.public.ServeHTTP(rec, req)
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("visit answered %d", rec.Code)
+		}
+	}
+	phone := "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Mobile/15E148"
+	post(phone, "10.0.0.2:1234", "93.40.1.1, 10.0.0.2", `{"kind":"view","page":"/","src":"Vinted"}`)
+	post(phone, "10.0.0.2:1234", "93.40.1.1", `{"kind":"copy","page":"/","n":3}`)
+	post(phone, "192.168.1.5:1234", "", `{"kind":"view","page":"/vetrina","ref":"https://www.vinted.it/member/1"}`)
+	post("Googlebot/2.1", "8.8.8.8:1", "", `{"kind":"view","page":"/"}`)
+	post(phone, "8.8.8.8:1", "", `{"kind":"steal","page":"/"}`)
+	post(phone, "8.8.8.8:1", "", `{"kind":"view","page":"<script>"}`)
+
+	var out struct{ Visits []Visit }
+	if code := h.call("GET", "/api/admin/visits", nil, &out); code != 200 {
+		t.Fatalf("visits answered %d", code)
+	}
+	v := out.Visits
+	if len(v) != 4 {
+		t.Fatalf("want 4 visits (bot and unknown kind dropped), got %d: %+v", len(v), v)
+	}
+	if v[0].Src != "vinted" || v[0].Dev != "phone" || v[0].LAN || v[0].Who != v[1].Who || v[1].N != 3 {
+		t.Errorf("first visitor wrong: %+v %+v", v[0], v[1])
+	}
+	if !v[2].LAN || v[2].Src != "vinted" || v[2].Ref != "vinted.it" || v[2].Who == v[0].Who {
+		t.Errorf("LAN visitor wrong: %+v", v[2])
+	}
+	if v[3].Page != "" {
+		t.Errorf("bad page kept: %+v", v[3])
+	}
+	if code := h.do(h.admin, "GET", "/api/admin/visits", "", nil, nil); code != 401 {
+		t.Errorf("visits without password answered %d", code)
+	}
+	if err := h.app.visits.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if again := OpenVisits(h.app.visits.path); len(again.List()) != 4 {
+		t.Errorf("visits not kept on disk")
+	}
+	for i := 0; i < visitsPerTurn+20; i++ {
+		post(phone, "9.9.9.9:1", "", `{"kind":"view","page":"/"}`)
+	}
+	if n := len(h.app.visits.List()); n != 4+visitsPerTurn {
+		t.Errorf("one visitor logged %d events, limit is %d", n-4, visitsPerTurn)
+	}
+}

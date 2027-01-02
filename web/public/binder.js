@@ -205,8 +205,18 @@
     document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG' && e.target.closest('.big')) e.target.remove(); }, true);
   }
 
+  // track tells the server about a visit. No cookie: the server counts visitors with a hash that changes every day.
+  function track(kind) {
+    try {
+      const q = new URLSearchParams(location.search);
+      const src = q.get('da') || q.get('from') || q.get('ref') || q.get('utm_source') || '';
+      fetch('api/visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, page: location.pathname, ref: document.referrer, src }) }).catch(() => {});
+    } catch (e) { /* stats must never break the page */ }
+  }
   async function start() {
     bind();
+    track('view');
     let D;
     try {
       const r = await fetch('api/collection', { cache: 'no-store' });

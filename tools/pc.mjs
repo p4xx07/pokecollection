@@ -51,6 +51,7 @@ Marketplaces
                               the cards for sale right now as a CSV file to upload there
 
 Other
+  visits [--lan]              visitors per day (--lan counts your own network too)
   sync-prices                 refresh market prices from TCGdex now
   frames <video> [fps]        extract still frames into inbox/frames/<name>/ (needs ffmpeg)
 
@@ -247,6 +248,22 @@ switch (cmd) {
     const text = await res.text();
     if (!res.ok) fail(`${res.status}: ${text.trim()}`);
     if (args[1]) { writeFileSync(args[1], text); console.log(`${text.trim().split('\n').length - 1} cards written to ${args[1]}`); } else process.stdout.write(text);
+    break;
+  }
+  case 'visits': {
+    const r = await api('GET', 'visits');
+    show(r, () => {
+      const days = new Map();
+      for (const v of r.visits) {
+        if (v.lan && !args.includes('--lan')) continue;
+        const d = days.get(v.t.slice(0, 10)) || { who: new Set(), vinted: new Set(), views: 0, copies: 0 };
+        d.who.add(v.who); if ((v.src || v.ref || '').includes('vinted')) d.vinted.add(v.who);
+        if (v.kind === 'view') d.views++; if (v.kind === 'copy') d.copies++;
+        days.set(v.t.slice(0, 10), d);
+      }
+      if (!days.size) console.log('No visits yet.');
+      for (const [day, d] of [...days].sort().slice(-30)) console.log(`${day}  ${String(d.who.size).padStart(3)} visitors  ${String(d.views).padStart(4)} views  ${d.vinted.size} from Vinted  ${d.copies} requests copied`);
+    });
     break;
   }
   case 'sync-prices': {

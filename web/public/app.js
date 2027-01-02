@@ -354,7 +354,17 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
   }
+  // track tells the server about a visit. No cookie: the server counts visitors with a hash that changes every day.
+  function track(kind, n) {
+    try {
+      const q = new URLSearchParams(location.search);
+      const src = q.get('da') || q.get('from') || q.get('ref') || q.get('utm_source') || '';
+      fetch('api/visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, page: location.pathname, ref: document.referrer, src, n }) }).catch(() => {});
+    } catch (e) { /* stats must never break the page */ }
+  }
   async function copyMessage() {
+    track('copy', [...cart.values()].reduce((a, b) => a + b, 0));
     const text = message();
     try { await navigator.clipboard.writeText(text); } catch (e) {
       const ta = Object.assign(document.createElement('textarea'), { value: text });
@@ -437,7 +447,7 @@
   }
   function bind() {
     $('#main').addEventListener('click', (e) => act(e, $('#main')));
-    $('#drawer').addEventListener('click', (e) => act(e, $('#drawer')));
+    $('#drawer').addEventListener('click', (e) => { if (e.target.closest('a.btn[target]')) track('vinted'); act(e, $('#drawer')); });
     $('#detail').addEventListener('click', (e) => { if (e.target === $('#detail')) $('#detail').close(); else act(e, $('#detail')); });
     $('#fan').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openDetail(b.dataset.id); });
     motion();
@@ -484,6 +494,7 @@
   }
   async function start() {
     bind();
+    track('view');
     try {
       const r = await fetch('api/collection', { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);

@@ -87,9 +87,9 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
   $('#logout').addEventListener('click', async () => { await api('POST', 'logout').catch(() => {}); showLogin(); });
 
   /* ── shell ───────────────────────────────── */
-  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', markets: 'Marketplaces', showcase: 'Showcase', wanted: 'Wanted', sales: 'Sales' };
+  const TABS = { cards: 'Cards', request: 'Request', import: 'Import', markets: 'Marketplaces', showcase: 'Showcase', wanted: 'Wanted', sales: 'Sales', visits: 'Visits' };
   function renderTabs() {
-    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '', markets: '', showcase: shown().length || '' };
+    const counts = { cards: S.data.cards.length, request: req.size || '', wanted: S.data.wanted.length, sales: S.data.sales.length, import: '', markets: '', visits: '', showcase: shown().length || '' };
     $('#tabs').innerHTML = Object.entries(TABS).map(([id, label]) =>
       `<button class="tab" role="tab" data-tab="${id}" aria-selected="${ui.tab === id}">${label}${counts[id] !== '' ? `<small>${counts[id]}</small>` : ''}</button>`).join('');
   }
@@ -408,7 +408,65 @@ Do not guess. If you cannot read a card's number, still list it, with "number": 
     },
   };
 
-  const VIEWS = { cards: cardsView, markets: marketsView, request: requestView, import: importView, showcase: showcaseView, wanted: wantedView, sales: salesView };
+  /* ── visits ──────────────────────────────── */
+  let V = null, vAt = 0, vLan = false;
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const SRC = { vinted: 'Vinted', '': 'Direct link or app' };
+  const srcName = (s) => SRC[s] ?? s;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const visitsView = {
+    html: () => `<section class="panel">
+        <h2>Visits</h2>
+        <p class="hint">A visitor is one device on one day. No cookie and no address is stored. Put <code>?da=vinted</code> at the end of the link in your Vinted profile to tell those visitors apart: the Vinted app does not say where a visitor comes from.</p>
+        <div class="tiles" id="viTiles"></div>
+        <div class="bars" id="viBars"></div>
+        <label class="check"><input type="checkbox" id="viLan"> Count visits from my own network too</label>
+      </section>
+      <div class="vcols"><section class="panel"><h2>Where they come from</h2><div id="viSrc"></div></section><section class="panel"><h2>Pages</h2><div id="viPages"></div></section></div>
+      <div id="viList"></div>`,
+    update() {
+      if (Date.now() - vAt > 30000) {
+        vAt = Date.now();
+        api('GET', 'visits').then((r) => { V = r.visits; if (ui.tab === 'visits') visitsView.update(); }).catch((e) => toast(e.message, true));
+      }
+      const box = $('#viLan'); box.checked = vLan; box.onchange = () => { vLan = box.checked; visitsView.update(); };
+      if (!V) { $('#viTiles').textContent = 'Loading…'; return; }
+      const all = V.filter((v) => vLan || !v.lan);
+      // one entry per visitor and day
+      const people = new Map();
+      for (const v of all) {
+        const t = new Date(v.t);
+        let p = people.get(v.who);
+        if (!p) people.set(v.who, p = { first: t, last: t, day: dayKey(t), src: '', dev: v.dev, lan: v.lan, pages: [], views: 0, copied: 0, vinted: false });
+        if (t > p.last) p.last = t;
+        if (!p.src) p.src = v.src || v.ref || '';
+        if (v.kind === 'view') { p.views++; if (v.page && p.pages[p.pages.length - 1] !== v.page) p.pages.push(v.page); }
+        if (v.kind === 'copy') p.copied = Math.max(p.copied, v.n || 1);
+        if (v.kind === 'vinted') p.vinted = true;
+      }
+      const list = [...people.values()];
+      const since = (days) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - days + 1); return list.filter((p) => p.last >= d); };
+      const tile = (label, ps, extra) => `<div class="tile"><small>${label}</small><b>${ps.length}</b><span>${extra ?? plural(ps.reduce((n, p) => n + p.views, 0), 'page view', 'page views')}</span></div>`;
+      const month = since(30), fromVinted = month.filter((p) => p.src.includes('vinted')), copied = month.filter((p) => p.copied);
+      $('#viTiles').innerHTML = tile('Today', since(1)) + tile('Last 7 days', since(7)) + tile('Last 30 days', month)
+        + tile('From Vinted', fromVinted, 'visitors in 30 days') + tile('Copied a request', copied, 'visitors in 30 days');
+      const days = [...Array(30)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 29 + i); return d; });
+      const perDay = days.map((d) => list.filter((p) => p.day === dayKey(d)).length), top = Math.max(1, ...perDay);
+      $('#viBars').innerHTML = days.map((d, i) => `<div class="bar" title="${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${plural(perDay[i], 'visitor', 'visitors')}"><i style="height:${Math.round(perDay[i] / top * 100)}%"></i><small>${i % 5 === 4 || i === 0 ? d.getDate() + '/' + (d.getMonth() + 1) : ''}</small></div>`).join('');
+      const tally = (keys) => { const m = new Map(); for (const k of keys) m.set(k, (m.get(k) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 8); };
+      const table = (rows, total) => rows.length ? rows.map(([k, n]) => `<div class="vrow"><span>${esc(k)}</span><i style="width:${Math.round(n / total * 100)}%"></i><b>${n}</b></div>`).join('') : '<p class="hint">Nothing in the last 30 days.</p>';
+      $('#viSrc').innerHTML = table(tally(month.map((p) => srcName(p.src))), month.length);
+      const views = all.filter((v) => v.kind === 'view' && v.page && new Date(v.t) >= new Date(Date.now() - 30 * 864e5));
+      $('#viPages').innerHTML = table(tally(views.map((v) => v.page)), views.length);
+      const recent = list.sort((a, b) => b.last - a.last).slice(0, 60);
+      $('#viList').innerHTML = recent.length ? `<div class="rows">${recent.map((p) => `<div class="row virow">
+          <div class="txt"><b>${esc(p.first.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</b><span>${esc(srcName(p.src))} · ${esc(p.dev || '')}${p.lan ? ' · your network' : ''}</span></div>
+          <div class="txt"><span>${esc(p.pages.join(' → ') || '—')}</span><span>${plural(p.views, 'page view', 'page views')}${p.copied ? ` · copied a request for ${plural(p.copied, 'card', 'cards')}` : ''}${p.vinted ? ' · opened Vinted' : ''}</span></div>
+        </div>`).join('')}</div>` : `<div class="empty"><b>No visits yet</b>${V.length ? 'Only visits from your own network so far. Tick the box above to see them.' : 'They show up here as soon as someone opens the site.'}</div>`;
+    },
+  };
+
+  const VIEWS = { cards: cardsView, markets: marketsView, request: requestView, import: importView, showcase: showcaseView, wanted: wantedView, sales: salesView, visits: visitsView };
 
   /* ── events ──────────────────────────────── */
   const main = $('#main');
